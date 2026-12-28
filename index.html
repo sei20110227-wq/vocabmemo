@@ -1,1278 +1,3188 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>英単語メモ帳 - 苦手克服ノート</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans JP -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
-    <style>
-        /* カード追加時のフェードインアニメーション */
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fade-in {
-            animation: fadeIn 0.22s ease-out forwards;
-        }
-        /* モーダル表示アニメーション */
-        @keyframes modalPop {
-            from { opacity: 0; transform: scale(0.96) translateY(6px); }
-            to { opacity: 1; transform: scale(1) translateY(0); }
-        }
-        .animate-modal-pop {
-            animation: modalPop 0.18s ease-out forwards;
-        }
-    </style>
-</head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
-
-    <!-- ヘッダー -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                    </svg>
-                </div>
-                <div class="min-w-0">
-                    <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">英単語メモ帳</h1>
-                    <p class="text-xs text-slate-500 hidden sm:block">間違えた単語を記録して復習につなげよう</p>
-                </div>
-            </div>
-
-            <!-- 登録単語数バッジ -->
-            <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full shrink-0">
-                <span class="text-xs font-medium text-slate-600">登録数</span>
-                <span id="word-count" class="text-sm font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full min-w-[2rem] text-center">0</span>
-            </div>
-        </div>
-    </header>
-
-    <!-- メインコンテンツ -->
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-
-        <!-- 単語追加フォームカード -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-            <h2 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                </svg>
-                間違えた単語を追加
-            </h2>
-
-            <!-- フォーム（novalidateでJS側による分かりやすいエラー表示を制御） -->
-            <form id="vocab-form" novalidate class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
-                    <!-- 英単語（必須） -->
-                    <div class="sm:col-span-5">
-                        <label for="english-word" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            英単語 <span class="text-rose-500 font-bold">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="english-word"
-                            placeholder="例: run / ubiquitous"
-                            autocomplete="off"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                        >
-                        <!-- 重複単語のヒント通知（多義語対応） -->
-                        <p id="duplicate-hint" class="hidden mt-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug"></p>
-                    </div>
-
-                    <!-- 品詞（任意） -->
-                    <div class="sm:col-span-3">
-                        <label for="part-of-speech" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            品詞 <span class="text-slate-400 font-normal">（任意）</span>
-                        </label>
-                        <select
-                            id="part-of-speech"
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
-                        >
-                            <option value="">未指定</option>
-                            <option value="名詞">名詞</option>
-                            <option value="他動詞">他動詞</option>
-                            <option value="自動詞">自動詞</option>
-                            <option value="形容詞">形容詞</option>
-                            <option value="副詞">副詞</option>
-                            <option value="前置詞">前置詞</option>
-                            <option value="接続詞">接続詞</option>
-                            <option value="代名詞">代名詞</option>
-                            <option value="熟語/イディオム">熟語/イディオム</option>
-                            <option value="その他">その他</option>
-                        </select>
-                    </div>
-
-                    <!-- 意味（必須） -->
-                    <div class="sm:col-span-4">
-                        <label for="word-meaning" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            日本語の意味 <span class="text-rose-500 font-bold">*</span>
-                        </label>
-                        <input
-                            type="text"
-                            id="word-meaning"
-                            placeholder="例: 走る / 経営する"
-                            autocomplete="off"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                        >
-                    </div>
-                </div>
-
-                <!-- メモ・例文（任意） -->
-                <div>
-                    <label for="word-memo" class="block text-xs font-medium text-slate-600 mb-1.5">
-                        メモ・例文 <span class="text-slate-400 font-normal">（任意）</span>
-                    </label>
-                    <input
-                        type="text"
-                        id="word-memo"
-                        placeholder="例: She runs a small cafe. / 語源や間違えやすいポイントなど"
-                        autocomplete="off"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                    >
-                </div>
-
-                <!-- バリデーションエラーメッセージ -->
-                <div id="form-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span id="form-error-text"></span>
-                </div>
-
-                <!-- 送信ボタン -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                    <p class="text-xs text-slate-400 hidden sm:block">Enterキーですばやく追加できます</p>
-                    <button
-                        type="submit"
-                        id="add-word-btn"
-                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-6 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                        </svg>
-                        追加する
-                    </button>
-                </div>
-            </form>
-        </section>
-
-        <!-- データ管理バー（バックアップ保存・復元） -->
-        <section class="bg-white rounded-2xl border border-slate-200 px-4 sm:px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-xs text-slate-600">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-                </svg>
-                <span class="font-semibold text-slate-700">データ管理</span>
-                <span class="text-slate-400 hidden sm:inline">|</span>
-                <span class="text-slate-500 hidden sm:inline">アップデート前にJSONで保存しておくと安心です</span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    id="export-backup-btn"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-2 rounded-xl transition cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    バックアップ保存 (JSON)
-                </button>
-                <button
-                    type="button"
-                    id="import-backup-btn"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 px-3 py-2 rounded-xl transition cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                    </svg>
-                    バックアップ復元 (JSON)
-                </button>
-                <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
-            </div>
-        </section>
-
-        <!-- 単語リストセクション -->
-        <section id="word-list-section" class="space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <h2 class="text-sm font-semibold text-slate-700">登録した単語リスト</h2>
-                    <!-- 隠すモードで1件以上表示しているときに現れるリセットボタン -->
-                    <button
-                        type="button"
-                        id="hide-all-revealed-btn"
-                        class="hidden text-xs font-medium text-blue-600 hover:text-blue-800 hover:bg-blue-50 px-2.5 py-1 rounded-lg transition cursor-pointer"
-                    >
-                        すべて隠す
-                    </button>
-                </div>
-
-                <!-- 復習モード切り替えセグメントコントロール -->
-                <div class="inline-flex bg-slate-200/80 p-1 rounded-xl self-start sm:self-auto" role="group" aria-label="表示モード切り替え">
-                    <button
-                        type="button"
-                        data-mode="all"
-                        class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm"
-                    >
-                        すべて表示
-                    </button>
-                    <button
-                        type="button"
-                        data-mode="hide-en"
-                        class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
-                    >
-                        英語を隠す
-                    </button>
-                    <button
-                        type="button"
-                        data-mode="hide-ja"
-                        class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
-                    >
-                        日本語を隠す
-                    </button>
-                </div>
-            </div>
-
-            <!-- チェック数フィルター & 並び替えツールバー -->
-            <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <!-- 左側: チェック数で絞り込み（〇個以上） -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                        </svg>
-                        チェック数
-                    </span>
-                    <div class="inline-flex items-center gap-1.5">
-                        <input
-                            type="number"
-                            id="min-checks-input"
-                            min="0"
-                            step="1"
-                            value="0"
-                            aria-label="チェック数の下限"
-                            class="w-16 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                        >
-                        <span class="text-xs text-slate-600">個以上</span>
-                    </div>
-                    <!-- クイックプリセットチップ -->
-                    <div class="inline-flex items-center gap-1" role="group" aria-label="チェック数クイック絞り込み">
-                        <button type="button" data-min-checks="0" class="preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600">すべて</button>
-                        <button type="button" data-min-checks="1" class="preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">1+</button>
-                        <button type="button" data-min-checks="3" class="preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">3+</button>
-                        <button type="button" data-min-checks="5" class="preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">5+</button>
-                    </div>
-                </div>
-
-                <!-- 右側: 絞り込み件数表示 & 並び替え -->
-                <div class="flex flex-wrap items-center justify-between md:justify-end gap-3">
-                    <span id="filtered-count-label" class="hidden text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
-                    <div class="flex items-center gap-2">
-                        <label for="sort-select" class="text-xs font-semibold text-slate-600 whitespace-nowrap">並び替え</label>
-                        <select
-                            id="sort-select"
-                            class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
-                        >
-                            <option value="newest">新しい順</option>
-                            <option value="oldest">古い順</option>
-                            <option value="checks-desc">チェックが多い順</option>
-                            <option value="checks-asc">チェックが少ない順</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 単語一覧コンテナ -->
-            <div id="word-list" class="space-y-3">
-                <!-- JavaScriptで動的に単語カードを描画 -->
-            </div>
-
-            <!-- 空の状態の案内 -->
-            <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
-                <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                    </svg>
-                </div>
-                <p class="text-sm font-medium text-slate-700 mb-1">まだ単語が登録されていません</p>
-                <p class="text-xs text-slate-500">上のフォームから間違えた英単語を追加するか、JSONバックアップから復元してください。</p>
-            </div>
-
-            <!-- フィルター条件に一致する単語がない場合の案内 -->
-            <div id="filter-empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
-                <div class="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-3 text-amber-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                    </svg>
-                </div>
-                <p class="text-sm font-medium text-slate-700 mb-1">条件に一致する単語がありません</p>
-                <p id="filter-empty-desc" class="text-xs text-slate-500 mb-4">チェック数の条件を下げてみてください。</p>
-                <button
-                    type="button"
-                    id="clear-filter-btn"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-4 py-2 rounded-xl transition cursor-pointer"
-                >
-                    絞り込みを解除
-                </button>
-            </div>
-        </section>
-
-    </main>
-
-    <!-- インポート確認モーダル（マージ or 置き換えを選択） -->
-    <div id="import-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 animate-modal-pop">
-            <div class="flex items-start justify-between gap-3 mb-3">
-                <h3 id="import-modal-title" class="text-base font-bold text-slate-900">バックアップの復元方法を選択</h3>
-                <button type="button" id="import-cancel-x-btn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer" aria-label="閉じる">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-
-            <p id="import-modal-summary" class="text-sm text-slate-600 leading-relaxed mb-4"></p>
-
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1.5 mb-5">
-                <p><span class="font-semibold text-blue-700">追加（マージ）：</span>今の単語を残したまま、未登録の単語だけを追加します（同じID・同じ単語＋意味＋品詞はスキップ）。</p>
-                <p><span class="font-semibold text-rose-700">すべて置き換え：</span>今の単語リストをバックアップの内容で上書きします。</p>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
-                <button type="button" id="import-cancel-btn" class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
-                    キャンセル
-                </button>
-                <button type="button" id="import-replace-btn" class="px-4 py-2.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer">
-                    すべて置き換え
-                </button>
-                <button type="button" id="import-merge-btn" class="px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition cursor-pointer">
-                    追加（マージ）
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- トースト通知（alertの代わり） -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden pointer-events-none max-w-[90vw]">
-        <div id="toast-box" class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2">
-            <span id="toast-message"></span>
-        </div>
-    </div>
-
-    <script>
-        (function () {
-            'use strict';
-
-            // 保存キー（既存バージョンとの互換性を保つため維持）
-            const STORAGE_KEY = 'vocab_memo_words_v1';
-            // 現在のデータスキーマバージョン（v3: checksカウンター追加）
-            const SCHEMA_VERSION = 3;
-
-            // アプリ内の単語リスト
-            let words = [];
-            let toastTimer = null;
-
-            // 復習モードの状態管理: 'all' | 'hide-en' | 'hide-ja'
-            let viewMode = 'all';
-            // 現在の隠すモードで個別に表示（めくった）単語IDの集合
-            let revealedIds = new Set();
-
-            // チェック数フィルター & 並び替えの状態
-            let minChecksFilter = 0;
-            let sortOrder = 'newest'; // 'newest' | 'oldest' | 'checks-desc' | 'checks-asc'
-
-            // インポート確認待ちの一時データ
-            let pendingImportWords = null;
-
-            // DOM要素の取得
-            const vocabForm = document.getElementById('vocab-form');
-            const englishWordInput = document.getElementById('english-word');
-            const partOfSpeechInput = document.getElementById('part-of-speech');
-            const wordMeaningInput = document.getElementById('word-meaning');
-            const wordMemoInput = document.getElementById('word-memo');
-            const duplicateHintEl = document.getElementById('duplicate-hint');
-            const formErrorEl = document.getElementById('form-error');
-            const formErrorTextEl = document.getElementById('form-error-text');
-            const wordListContainer = document.getElementById('word-list');
-            const emptyStateEl = document.getElementById('empty-state');
-            const filterEmptyStateEl = document.getElementById('filter-empty-state');
-            const filterEmptyDescEl = document.getElementById('filter-empty-desc');
-            const clearFilterBtn = document.getElementById('clear-filter-btn');
-            const wordCountEl = document.getElementById('word-count');
-            const modeBtns = document.querySelectorAll('.mode-btn');
-            const hideAllRevealedBtn = document.getElementById('hide-all-revealed-btn');
-            const minChecksInput = document.getElementById('min-checks-input');
-            const presetCheckBtns = document.querySelectorAll('.preset-check-btn');
-            const filteredCountLabelEl = document.getElementById('filtered-count-label');
-            const sortSelect = document.getElementById('sort-select');
-            const exportBackupBtn = document.getElementById('export-backup-btn');
-            const importBackupBtn = document.getElementById('import-backup-btn');
-            const importFileInput = document.getElementById('import-file-input');
-            const importModalEl = document.getElementById('import-modal');
-            const importModalSummaryEl = document.getElementById('import-modal-summary');
-            const importMergeBtn = document.getElementById('import-merge-btn');
-            const importReplaceBtn = document.getElementById('import-replace-btn');
-            const importCancelBtn = document.getElementById('import-cancel-btn');
-            const importCancelXBtn = document.getElementById('import-cancel-x-btn');
-            const toastEl = document.getElementById('toast');
-            const toastBoxEl = document.getElementById('toast-box');
-            const toastMessageEl = document.getElementById('toast-message');
-
-            // 品詞ごとのバッジ配色スタイル（旧「動詞」データも互換維持）
-            const POS_BADGE_STYLES = {
-                '名詞': 'bg-blue-50 text-blue-700 border-blue-200',
-                '他動詞': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                '自動詞': 'bg-teal-50 text-teal-700 border-teal-200',
-                '動詞': 'bg-green-50 text-green-700 border-green-200', // 旧データ互換用
-                '形容詞': 'bg-violet-50 text-violet-700 border-violet-200',
-                '副詞': 'bg-amber-50 text-amber-700 border-amber-200',
-                '前置詞': 'bg-cyan-50 text-cyan-700 border-cyan-200',
-                '接続詞': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                '代名詞': 'bg-pink-50 text-pink-700 border-pink-200',
-                '熟語/イディオム': 'bg-rose-50 text-rose-700 border-rose-200',
-                'その他': 'bg-slate-100 text-slate-700 border-slate-200'
-            };
-
-            /**
-             * HTML特殊文字をエスケープする（XSS対策）
-             */
-            function escapeHtml(str) {
-                if (typeof str !== 'string') return '';
-                return str
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            /**
-             * 環境に依存せず一意なIDを生成する
-             */
-            function generateId() {
-                return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
-            }
-
-            /**
-             * ISO日時文字列を表示用に整形する
-             */
-            function formatDate(isoString) {
-                if (!isoString) return '';
-                try {
-                    const d = new Date(isoString);
-                    if (isNaN(d.getTime())) return '';
-                    const m = d.getMonth() + 1;
-                    const day = d.getDate();
-                    return `${m}/${day}`;
-                } catch (e) {
-                    return '';
-                }
-            }
-
-            /**
-             * 単語オブジェクト1件を正規化し、欠損フィールドを安全に補完する
-             * 無効なデータ（英単語が空など）は null を返す
-             */
-            function normalizeWord(rawItem) {
-                if (!rawItem || typeof rawItem !== 'object') return null;
-
-                const word = typeof rawItem.word === 'string' ? rawItem.word.trim() : '';
-                const meaning = typeof rawItem.meaning === 'string' ? rawItem.meaning.trim() : '';
-                if (!word) return null;
-
-                const pos = typeof rawItem.pos === 'string' ? rawItem.pos.trim() : '';
-                const memo = typeof rawItem.memo === 'string' ? rawItem.memo.trim() : '';
-                const id = (typeof rawItem.id === 'string' && rawItem.id.trim())
-                    ? rawItem.id.trim()
-                    : generateId();
-
-                let createdAt = new Date().toISOString();
-                if (typeof rawItem.createdAt === 'string' && !isNaN(new Date(rawItem.createdAt).getTime())) {
-                    createdAt = rawItem.createdAt;
-                }
-
-                // v1/v2互換: checks が未定義や不正値の場合は 0 に正規化（上限なし）
-                let checks = 0;
-                if (typeof rawItem.checks === 'number' && Number.isFinite(rawItem.checks) && rawItem.checks >= 0) {
-                    checks = Math.floor(rawItem.checks);
-                } else if (typeof rawItem.checks === 'string' && rawItem.checks.trim() !== '') {
-                    const parsedChecks = Number(rawItem.checks);
-                    if (Number.isFinite(parsedChecks) && parsedChecks >= 0) {
-                        checks = Math.floor(parsedChecks);
-                    }
-                }
-
-                return {
-                    id,
-                    word,
-                    pos,
-                    meaning,
-                    memo,
-                    checks,
-                    createdAt
-                };
-            }
-
-            /**
-             * 保存データやバックアップJSONを最新形式（配列に正規化）へ自動マイグレーションする
-             * 古い配列形式 `[...]` と新しいオブジェクト形式 `{ schemaVersion, exportedAt, words: [...] }` の両方に対応
-             */
-            function migrateData(parsed) {
-                let rawList = null;
-
-                if (Array.isArray(parsed)) {
-                    // v1（配列そのまま）の互換読み込み
-                    rawList = parsed;
-                } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.words)) {
-                    // v2以降（schemaVersion付きオブジェクト）
-                    rawList = parsed.words;
-                } else {
-                    return null;
-                }
-
-                const normalized = [];
-                const seenIds = new Set();
-
-                rawList.forEach(item => {
-                    const clean = normalizeWord(item);
-                    if (!clean) return;
-
-                    // 万が一IDが重複していた場合は新しいIDを割り当てて個別削除を保証する
-                    if (seenIds.has(clean.id)) {
-                        clean.id = generateId();
-                    }
-                    seenIds.add(clean.id);
-                    normalized.push(clean);
-                });
-
-                return normalized;
-            }
-
-            /**
-             * localStorageから単語リストを読み込む（自動マイグレーション対応）
-             */
-            function loadWords() {
-                try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    if (!raw) {
-                        words = [];
-                        return;
-                    }
-                    const parsed = JSON.parse(raw);
-                    const migrated = migrateData(parsed);
-                    words = Array.isArray(migrated) ? migrated : [];
-                } catch (e) {
-                    words = [];
-                    showToast('保存データの読み込みに失敗しました', 'error');
-                }
-            }
-
-            /**
-             * localStorageへschemaVersion付きオブジェクト形式で単語リストを保存する
-             */
-            function saveWords() {
-                try {
-                    const payload = {
-                        schemaVersion: SCHEMA_VERSION,
-                        exportedAt: new Date().toISOString(),
-                        words
-                    };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-                    return true;
-                } catch (e) {
-                    showToast('データの保存に失敗しました（ブラウザの容量制限など）', 'error');
-                    return false;
-                }
-            }
-
-            /**
-             * フォームのバリデーションエラーを表示する
-             */
-            function showFormError(message) {
-                formErrorTextEl.textContent = message;
-                formErrorEl.classList.remove('hidden');
-            }
-
-            /**
-             * フォームのバリデーションエラーを非表示にする
-             */
-            function clearFormError() {
-                formErrorEl.classList.add('hidden');
-                formErrorTextEl.textContent = '';
-            }
-
-            /**
-             * 入力中の英単語が既に登録されている場合、多義語ヒントを表示する
-             */
-            function updateDuplicateHint() {
-                const target = englishWordInput.value.trim().toLowerCase();
-                if (!target) {
-                    duplicateHintEl.classList.add('hidden');
-                    duplicateHintEl.textContent = '';
-                    return;
-                }
-                const count = words.filter(w => (w.word || '').trim().toLowerCase() === target).length;
-                if (count > 0) {
-                    duplicateHintEl.textContent = `※この単語は既に${count}件登録されています（別の意味・品詞として追加できます）`;
-                    duplicateHintEl.classList.remove('hidden');
-                } else {
-                    duplicateHintEl.classList.add('hidden');
-                    duplicateHintEl.textContent = '';
-                }
-            }
-
-            /**
-             * 画面右下にトースト通知を表示する
-             */
-            function showToast(message, type = 'info') {
-                if (toastTimer) {
-                    clearTimeout(toastTimer);
-                }
-                toastMessageEl.textContent = message;
-                if (type === 'error') {
-                    toastBoxEl.className = 'bg-rose-700 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2';
-                } else if (type === 'success') {
-                    toastBoxEl.className = 'bg-emerald-700 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2';
-                } else {
-                    toastBoxEl.className = 'bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2';
-                }
-                toastEl.classList.remove('hidden');
-                toastTimer = setTimeout(() => {
-                    toastEl.classList.add('hidden');
-                }, 2800);
-            }
-
-            /**
-             * 復習モードのボタン表示と「すべて隠す」ボタンの表示状態を更新する
-             */
-            function updateModeControls() {
-                modeBtns.forEach(btn => {
-                    const isActive = btn.dataset.mode === viewMode;
-                    if (isActive) {
-                        btn.className = 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm';
-                        btn.setAttribute('aria-pressed', 'true');
-                    } else {
-                        btn.className = 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
-                        btn.setAttribute('aria-pressed', 'false');
-                    }
-                });
-
-                // 隠すモードで1件以上めくられている場合のみ「すべて隠す」ボタンを表示
-                if (viewMode !== 'all' && revealedIds.size > 0) {
-                    hideAllRevealedBtn.classList.remove('hidden');
-                } else {
-                    hideAllRevealedBtn.classList.add('hidden');
-                }
-            }
-
-            /**
-             * チェック数プリセットチップのアクティブ表示を更新する
-             */
-            function updateFilterControls() {
-                if (document.activeElement !== minChecksInput) {
-                    minChecksInput.value = String(minChecksFilter);
-                }
-                presetCheckBtns.forEach(btn => {
-                    const presetVal = Number(btn.dataset.minChecks);
-                    const isActive = presetVal === minChecksFilter;
-                    if (isActive) {
-                        btn.className = 'preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600';
-                        btn.setAttribute('aria-pressed', 'true');
-                    } else {
-                        btn.className = 'preset-check-btn px-2.5 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
-                        btn.setAttribute('aria-pressed', 'false');
-                    }
-                });
-            }
-
-            /**
-             * 現在のフィルター・並び替え条件を適用した単語配列を返す
-             */
-            function getFilteredAndSortedWords() {
-                const filtered = words.filter(item => {
-                    const count = typeof item.checks === 'number' ? item.checks : 0;
-                    return count >= minChecksFilter;
-                });
-
-                const getTimestamp = (item) => {
-                    const t = new Date(item.createdAt).getTime();
-                    return Number.isNaN(t) ? 0 : t;
-                };
-
-                filtered.sort((a, b) => {
-                    const checksA = typeof a.checks === 'number' ? a.checks : 0;
-                    const checksB = typeof b.checks === 'number' ? b.checks : 0;
-                    const timeA = getTimestamp(a);
-                    const timeB = getTimestamp(b);
-
-                    if (sortOrder === 'oldest') {
-                        return timeA - timeB;
-                    }
-                    if (sortOrder === 'checks-desc') {
-                        if (checksB !== checksA) return checksB - checksA;
-                        return timeB - timeA;
-                    }
-                    if (sortOrder === 'checks-asc') {
-                        if (checksA !== checksB) return checksA - checksB;
-                        return timeB - timeA;
-                    }
-                    // default: 'newest'
-                    return timeB - timeA;
-                });
-
-                return filtered;
-            }
-
-            /**
-             * 単語リストを画面に描画する
-             */
-            function renderList() {
-                // 登録件数を更新
-                wordCountEl.textContent = words.length;
-
-                // モードボタン・フィルターUIの状態を更新
-                updateModeControls();
-                updateFilterControls();
-
-                // リストをクリア
-                wordListContainer.innerHTML = '';
-
-                if (words.length === 0) {
-                    emptyStateEl.classList.remove('hidden');
-                    filterEmptyStateEl.classList.add('hidden');
-                    filteredCountLabelEl.classList.add('hidden');
-                    return;
-                }
-
-                emptyStateEl.classList.add('hidden');
-
-                const displayedWords = getFilteredAndSortedWords();
-
-                // フィルター適用時は「表示件数 / 総件数」を表示
-                if (minChecksFilter > 0) {
-                    filteredCountLabelEl.textContent = `${displayedWords.length} / ${words.length}件`;
-                    filteredCountLabelEl.classList.remove('hidden');
-                } else {
-                    filteredCountLabelEl.classList.add('hidden');
-                }
-
-                if (displayedWords.length === 0) {
-                    filterEmptyDescEl.textContent = `チェック数が ${minChecksFilter} 個以上の単語は見つかりませんでした。`;
-                    filterEmptyStateEl.classList.remove('hidden');
-                    return;
-                }
-
-                filterEmptyStateEl.classList.add('hidden');
-
-                displayedWords.forEach(item => {
-                    const card = document.createElement('div');
-                    card.className = 'bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm hover:border-slate-300 transition animate-fade-in flex flex-col sm:flex-row sm:items-start justify-between gap-3';
-
-                    const checksCount = typeof item.checks === 'number' ? item.checks : 0;
-                    const checkBtnStyle = checksCount > 0
-                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200';
-                    const checkIconColor = checksCount > 0 ? 'text-amber-500' : 'text-slate-400';
-                    const decBtnDisabled = checksCount <= 0 ? 'disabled' : '';
-                    const decBtnStyle = checksCount <= 0
-                        ? 'text-slate-300 bg-slate-50 border-slate-100 cursor-not-allowed'
-                        : 'text-slate-600 bg-slate-50 hover:bg-slate-200/70 border-slate-200 cursor-pointer';
-
-                    const isRevealed = revealedIds.has(item.id);
-                    const isEnHidden = viewMode === 'hide-en' && !isRevealed;
-                    const isJaHidden = viewMode === 'hide-ja' && !isRevealed;
-
-                    // 品詞バッジのHTML生成
-                    const posStyle = item.pos ? (POS_BADGE_STYLES[item.pos] || POS_BADGE_STYLES['その他']) : '';
-                    const posHtml = item.pos
-                        ? `<span class="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-md border ${posStyle}">${escapeHtml(item.pos)}</span>`
-                        : '';
-
-                    // 英単語部分のHTML（英語を隠すモード対応）
-                    let wordHtml = '';
-                    if (viewMode === 'hide-en') {
-                        if (isEnHidden) {
-                            wordHtml = `
-                                <button
-                                    type="button"
-                                    data-toggle-id="${escapeHtml(item.id)}"
-                                    class="toggle-reveal-btn inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300/80 text-slate-600 text-xs font-semibold px-4 py-1.5 rounded-xl border border-slate-300/80 transition cursor-pointer select-none"
-                                    title="クリックして英単語を表示"
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                    </svg>
-                                    タップして表示
-                                </button>
-                            `;
-                        } else {
-                            wordHtml = `
-                                <h3
-                                    data-toggle-id="${escapeHtml(item.id)}"
-                                    class="toggle-reveal-btn text-lg font-bold text-slate-900 break-words cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70"
-                                    title="クリックして再び隠す"
-                                >
-                                    ${escapeHtml(item.word)}
-                                    <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">隠す</span>
-                                </h3>
-                            `;
-                        }
-                    } else {
-                        wordHtml = `<h3 class="text-lg font-bold text-slate-900 break-words">${escapeHtml(item.word)}</h3>`;
-                    }
-
-                    // 意味部分のHTML（日本語を隠すモード対応）
-                    let meaningHtml = '';
-                    if (viewMode === 'hide-ja') {
-                        if (isJaHidden) {
-                            meaningHtml = `
-                                <div class="mt-1.5">
-                                    <button
-                                        type="button"
-                                        data-toggle-id="${escapeHtml(item.id)}"
-                                        class="toggle-reveal-btn inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300/80 text-slate-600 text-xs font-semibold px-4 py-1.5 rounded-xl border border-slate-300/80 transition cursor-pointer select-none"
-                                        title="クリックして意味を表示"
-                                    >
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                                        </svg>
-                                        タップして表示
-                                    </button>
-                                </div>
-                            `;
-                        } else {
-                            meaningHtml = `
-                                <p
-                                    data-toggle-id="${escapeHtml(item.id)}"
-                                    class="toggle-reveal-btn text-sm text-slate-700 font-medium mt-1.5 cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70"
-                                    title="クリックして再び隠す"
-                                >
-                                    ${escapeHtml(item.meaning || '意味は未入力')}
-                                    <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">隠す</span>
-                                </p>
-                            `;
-                        }
-                    } else {
-                        meaningHtml = item.meaning
-                            ? `<p class="text-sm text-slate-700 font-medium mt-1">${escapeHtml(item.meaning)}</p>`
-                            : `<p class="text-xs text-slate-400 italic mt-1">意味は未入力</p>`;
-                    }
-
-                    const memoHtml = item.memo
-                        ? `<div class="mt-2.5 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-600 leading-relaxed">${escapeHtml(item.memo)}</div>`
-                        : '';
-
-                    const dateText = formatDate(item.createdAt);
-                    const dateHtml = dateText
-                        ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">${dateText}</span>`
-                        : '';
-
-                    card.innerHTML = `
-                        <div class="flex-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                ${wordHtml}
-                                ${posHtml}
-                                ${dateHtml}
-                            </div>
-                            ${meaningHtml}
-                            ${memoHtml}
-                        </div>
-                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                            <!-- チェックカウンター（上限なし） -->
-                            <div class="inline-flex items-center gap-1" role="group" aria-label="${escapeHtml(item.word)}のチェック数">
-                                <button
-                                    type="button"
-                                    data-check-inc="${escapeHtml(item.id)}"
-                                    class="check-inc-btn inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer select-none ${checkBtnStyle}"
-                                    title="チェックを+1する"
-                                    aria-label="${escapeHtml(item.word)}のチェックを増やす（現在${checksCount}回）"
-                                >
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 ${checkIconColor}" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                    </svg>
-                                    <span>${checksCount}</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    data-check-dec="${escapeHtml(item.id)}"
-                                    class="check-dec-btn inline-flex items-center justify-center text-xs font-semibold px-2 py-1.5 rounded-lg border transition select-none ${decBtnStyle}"
-                                    title="チェックを-1する"
-                                    aria-label="${escapeHtml(item.word)}のチェックを減らす"
-                                    ${decBtnDisabled}
-                                >
-                                    -1
-                                </button>
-                            </div>
-                            <button
-                                type="button"
-                                data-id="${escapeHtml(item.id)}"
-                                class="delete-btn inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition cursor-pointer"
-                                aria-label="${escapeHtml(item.word)}を削除"
-                            >
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                                削除
-                            </button>
-                        </div>
-                    `;
-
-                    wordListContainer.appendChild(card);
-                });
-            }
-
-            /**
-             * フォーム送信処理：バリデーション後に単語を先頭へ追加する
-             */
-            function handleAddWord(e) {
-                if (e && typeof e.preventDefault === 'function') {
-                    e.preventDefault();
-                }
-
-                const word = englishWordInput.value.trim();
-                const pos = partOfSpeechInput.value;
-                const meaning = wordMeaningInput.value.trim();
-                const memo = wordMemoInput.value.trim();
-
-                if (!word && !meaning) {
-                    showFormError('英単語と日本語の意味を入力してください。');
-                    englishWordInput.focus();
-                    return;
-                }
-                if (!word) {
-                    showFormError('英単語を入力してください。');
-                    englishWordInput.focus();
-                    return;
-                }
-                if (!meaning) {
-                    showFormError('日本語の意味を入力してください。');
-                    wordMeaningInput.focus();
-                    return;
-                }
-
-                clearFormError();
-
-                const newItem = {
-                    id: generateId(),
-                    word,
-                    pos,
-                    meaning,
-                    memo,
-                    checks: 0,
-                    createdAt: new Date().toISOString()
-                };
-
-                words.unshift(newItem);
-                saveWords();
-                renderList();
-
-                // 入力欄をクリアし、英単語欄にフォーカスを戻す
-                englishWordInput.value = '';
-                wordMeaningInput.value = '';
-                wordMemoInput.value = '';
-                partOfSpeechInput.value = '';
-                updateDuplicateHint();
-                englishWordInput.focus();
-
-                showToast(`「${word}」を追加しました`);
-            }
-
-            /**
-             * バックアップJSONをダウンロード保存する
-             */
-            function handleExportBackup() {
-                try {
-                    const now = new Date();
-                    const yyyy = now.getFullYear();
-                    const mm = String(now.getMonth() + 1).padStart(2, '0');
-                    const dd = String(now.getDate()).padStart(2, '0');
-                    const filename = `vocab_memo_backup_${yyyy}-${mm}-${dd}.json`;
-
-                    const payload = {
-                        schemaVersion: SCHEMA_VERSION,
-                        exportedAt: now.toISOString(),
-                        words
-                    };
-
-                    const jsonText = JSON.stringify(payload, null, 2);
-                    const blob = new Blob([jsonText], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = filename;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-
-                    showToast(`${words.length}件のバックアップを保存しました`, 'success');
-                } catch (e) {
-                    showToast('バックアップの保存に失敗しました', 'error');
-                }
-            }
-
-            /**
-             * インポート確認モーダルを閉じる
-             */
-            function closeImportModal() {
-                pendingImportWords = null;
-                importModalEl.classList.add('hidden');
-            }
-
-            /**
-             * 重複判定用のキーを生成する（word + meaning + pos）
-             */
-            function getSignatureKey(item) {
-                return [
-                    (item.word || '').trim().toLowerCase(),
-                    (item.meaning || '').trim().toLowerCase(),
-                    (item.pos || '').trim().toLowerCase()
-                ].join('||');
-            }
-
-            /**
-             * バックアップファイルを読み込み、バリデーション後にモーダルを開く
-             */
-            function handleImportFileChange(e) {
-                const file = e.target.files && e.target.files[0];
-                // 同じファイルを連続で選択できるようにリセット
-                importFileInput.value = '';
-                if (!file) return;
-
-                const reader = new FileReader();
-                reader.onload = () => {
-                    try {
-                        const parsed = JSON.parse(String(reader.result || ''));
-                        const migrated = migrateData(parsed);
-
-                        if (!migrated) {
-                            showToast('バックアップファイルの形式が正しくありません', 'error');
-                            return;
-                        }
-
-                        if (migrated.length === 0) {
-                            showToast('バックアップファイルに有効な単語が含まれていません', 'error');
-                            return;
-                        }
-
-                        pendingImportWords = migrated;
-                        importModalSummaryEl.textContent = `ファイル「${file.name}」から ${migrated.length} 件の単語データを読み込みました。現在のリスト（${words.length} 件）への復元方法を選んでください。`;
-                        importModalEl.classList.remove('hidden');
-                    } catch (err) {
-                        showToast('JSONファイルの読み込みに失敗しました', 'error');
-                    }
-                };
-                reader.onerror = () => {
-                    showToast('ファイルの読み取り中にエラーが発生しました', 'error');
-                };
-                reader.readAsText(file, 'utf-8');
-            }
-
-            /**
-             * バックアップを追加（マージ）する
-             */
-            function applyImportMerge() {
-                if (!Array.isArray(pendingImportWords)) return;
-
-                const existingIds = new Set(words.map(w => w.id));
-                const existingSigs = new Set(words.map(getSignatureKey));
-
-                const toAdd = [];
-                let skippedCount = 0;
-
-                pendingImportWords.forEach(item => {
-                    const sig = getSignatureKey(item);
-                    if (existingIds.has(item.id) || existingSigs.has(sig)) {
-                        skippedCount++;
-                        return;
-                    }
-                    existingIds.add(item.id);
-                    existingSigs.add(sig);
-                    toAdd.push(item);
-                });
-
-                words = [...toAdd, ...words];
-                saveWords();
-                renderList();
-                updateDuplicateHint();
-                closeImportModal();
-
-                if (toAdd.length === 0) {
-                    showToast(`追加する新規単語はありませんでした（重複 ${skippedCount}件スキップ）`);
-                } else {
-                    showToast(`${toAdd.length}件を追加しました（重複 ${skippedCount}件スキップ）`, 'success');
-                }
-            }
-
-            /**
-             * バックアップで現在のリストをすべて置き換える
-             */
-            function applyImportReplace() {
-                if (!Array.isArray(pendingImportWords)) return;
-
-                words = [...pendingImportWords];
-                revealedIds.clear();
-                saveWords();
-                renderList();
-                updateDuplicateHint();
-                closeImportModal();
-
-                showToast(`${words.length}件のデータで復元しました`, 'success');
-            }
-
-            /**
-             * イベントリスナーの登録
-             */
-            vocabForm.addEventListener('submit', handleAddWord);
-
-            englishWordInput.addEventListener('input', () => {
-                clearFormError();
-                updateDuplicateHint();
-            });
-            wordMeaningInput.addEventListener('input', clearFormError);
-
-            // 復習モード切り替えボタン
-            modeBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const nextMode = btn.dataset.mode;
-                    if (nextMode === viewMode) return;
-                    viewMode = nextMode;
-                    revealedIds.clear();
-                    renderList();
-                });
-            });
-
-            // 「すべて隠す」リセットボタン
-            hideAllRevealedBtn.addEventListener('click', () => {
-                revealedIds.clear();
-                renderList();
-            });
-
-            // チェック数フィルター入力（〇個以上）
-            minChecksInput.addEventListener('input', () => {
-                const rawVal = minChecksInput.value.trim();
-                if (rawVal === '') {
-                    minChecksFilter = 0;
-                } else {
-                    const parsed = Number(rawVal);
-                    minChecksFilter = (Number.isFinite(parsed) && parsed >= 0) ? Math.floor(parsed) : 0;
-                }
-                renderList();
-            });
-
-            // クイックプリセットチップ
-            presetCheckBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const val = Number(btn.dataset.minChecks);
-                    minChecksFilter = (Number.isFinite(val) && val >= 0) ? Math.floor(val) : 0;
-                    minChecksInput.value = String(minChecksFilter);
-                    renderList();
-                });
-            });
-
-            // 絞り込み解除ボタン
-            clearFilterBtn.addEventListener('click', () => {
-                minChecksFilter = 0;
-                minChecksInput.value = '0';
-                renderList();
-            });
-
-            // 並び替えセレクト
-            sortSelect.addEventListener('change', () => {
-                sortOrder = sortSelect.value || 'newest';
-                renderList();
-            });
-
-            // 単語リスト内のクリックイベント（チェック増減・削除・個別の表示/非表示切り替え）
-            wordListContainer.addEventListener('click', (e) => {
-                const incBtn = e.target.closest('.check-inc-btn');
-                if (incBtn) {
-                    const id = incBtn.dataset.checkInc;
-                    const target = words.find(w => w.id === id);
-                    if (target) {
-                        target.checks = (typeof target.checks === 'number' ? target.checks : 0) + 1;
-                        saveWords();
-                        renderList();
-                    }
-                    return;
-                }
-
-                const decBtn = e.target.closest('.check-dec-btn');
-                if (decBtn) {
-                    const id = decBtn.dataset.checkDec;
-                    const target = words.find(w => w.id === id);
-                    if (target && (typeof target.checks === 'number' ? target.checks : 0) > 0) {
-                        target.checks -= 1;
-                        saveWords();
-                        renderList();
-                    }
-                    return;
-                }
-
-                const toggleEl = e.target.closest('.toggle-reveal-btn');
-                if (toggleEl) {
-                    const id = toggleEl.dataset.toggleId;
-                    if (revealedIds.has(id)) {
-                        revealedIds.delete(id);
-                    } else {
-                        revealedIds.add(id);
-                    }
-                    renderList();
-                    return;
-                }
-
-                const btn = e.target.closest('.delete-btn');
-                if (!btn) return;
-
-                const id = btn.dataset.id;
-                const target = words.find(w => w.id === id);
-                words = words.filter(w => w.id !== id);
-                revealedIds.delete(id);
-                saveWords();
-                renderList();
-                updateDuplicateHint();
-
-                if (target) {
-                    showToast(`「${target.word}」を削除しました`);
-                }
-            });
-
-            // バックアップ操作のイベント
-            exportBackupBtn.addEventListener('click', handleExportBackup);
-            importBackupBtn.addEventListener('click', () => importFileInput.click());
-            importFileInput.addEventListener('change', handleImportFileChange);
-            importMergeBtn.addEventListener('click', applyImportMerge);
-            importReplaceBtn.addEventListener('click', applyImportReplace);
-            importCancelBtn.addEventListener('click', closeImportModal);
-            importCancelXBtn.addEventListener('click', closeImportModal);
-            importModalEl.addEventListener('click', (e) => {
-                if (e.target === importModalEl) closeImportModal();
-            });
-
-            // 初期化処理
-            loadWords();
-            renderList();
-        })();
-    </script>
-</body>
-</html>
+{\rtf1\ansi\ansicpg1252\cocoartf2908
+\cocoatextscaling1\cocoaplatform1{\fonttbl\f0\fnil\fcharset0 .SFUI-Regular;\f1\froman\fcharset0 TimesNewRomanPSMT;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\deftab720
+\pard\pardeftab720\partightenfactor0
+
+\f0\fs46 \cf0 \expnd0\expndtw0\kerning0
+\outl0\strokewidth0 \strokec2 <!DOCTYPE html>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 <html lang="ja">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 <head>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <meta charset="UTF-8">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <title>\uc0\u33521 \u21336 \u35486 \u12513 \u12514 \u24115  - \u33510 \u25163 \u20811 \u26381 \u12494 \u12540 \u12488 </title>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <!-- Tailwind CSS CDN -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <script src="https://cdn.tailwindcss.com"></script>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <!-- Google Fonts: Inter & Noto Sans JP -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <link rel="preconnect" href="https://fonts.googleapis.com">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <script>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         tailwind.config = \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             theme: \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 extend: \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     fontFamily: \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </script>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <style>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         /* \uc0\u12514 \u12496 \u12452 \u12523 \u12479 \u12483 \u12503 \u26178 \u12398 \u12495 \u12452 \u12521 \u12452 \u12488 \u26368 \u36969 \u21270  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         button, input, select \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             -webkit-tap-highlight-color: transparent;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         /* \uc0\u12459 \u12540 \u12489 \u36861 \u21152 \u26178 \u12398 \u12501 \u12455 \u12540 \u12489 \u12452 \u12531 \u12450 \u12491 \u12513 \u12540 \u12471 \u12519 \u12531  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         @keyframes fadeIn \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             from \{ opacity: 0; transform: translateY(6px); \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             to \{ opacity: 1; transform: translateY(0); \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         .animate-fade-in \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             animation: fadeIn 0.2s ease-out forwards;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         /* \uc0\u12514 \u12540 \u12480 \u12523 \u34920 \u31034 \u12450 \u12491 \u12513 \u12540 \u12471 \u12519 \u12531  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         @keyframes modalPop \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             from \{ opacity: 0; transform: scale(0.96) translateY(6px); \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             to \{ opacity: 1; transform: scale(1) translateY(0); \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         .animate-modal-pop \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             animation: modalPop 0.18s ease-out forwards;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </style>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 </head>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2     <!-- \uc0\u12504 \u12483 \u12480 \u12540  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex items-center gap-3 min-w-0">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="min-w-0">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">\uc0\u33521 \u21336 \u35486 \u12513 \u12514 \u24115 </h1>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <p class="text-xs text-slate-500 hidden sm:block">\uc0\u38291 \u36949 \u12360 \u12383 \u21336 \u35486 \u12434 \u35352 \u37682 \u12375 \u12390 \u24489 \u32722 \u12395 \u12388 \u12394 \u12370 \u12424 \u12358 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <!-- \uc0\u30331 \u37682 \u21336 \u35486 \u25968 \u12496 \u12483 \u12472  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full shrink-0">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <span class="text-xs font-medium text-slate-600">\uc0\u30331 \u37682 \u25968 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <span id="word-count" class="text-sm font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full min-w-[2rem] text-center">0</span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </header>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2     <!-- \uc0\u12513 \u12452 \u12531 \u12467 \u12531 \u12486 \u12531 \u12484  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2         <!-- 1. \uc0\u21336 \u35486 \u36861 \u21152 \u12501 \u12457 \u12540 \u12512 \u12459 \u12540 \u12489  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <h2 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \uc0\u38291 \u36949 \u12360 \u12383 \u21336 \u35486 \u12434 \u36861 \u21152 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </h2>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <form id="vocab-form" novalidate class="space-y-4">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <!-- \uc0\u33521 \u21336 \u35486 \u65288 \u24517 \u38920 \u65289  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="sm:col-span-5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <label for="english-word" class="block text-xs font-medium text-slate-600 mb-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u33521 \u21336 \u35486  <span class="text-rose-500 font-bold">*</span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </label>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <input
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="text"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             id="english-word"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             placeholder="\uc0\u20363 : run / take off"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             autocomplete="off"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             autocapitalize="none"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             spellcheck="false"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <!-- \uc0\u37325 \u35079 \u21336 \u35486 \u12398 \u12498 \u12531 \u12488 \u36890 \u30693 \u65288 \u22810 \u32681 \u35486 \u23550 \u24540 \u65289  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <p id="duplicate-hint" class="hidden mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug"></p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     <!-- \uc0\u21697 \u35422 \u65288 \u20219 \u24847 \u65289  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="sm:col-span-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <label for="part-of-speech" class="block text-xs font-medium text-slate-600 mb-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u21697 \u35422  <span class="text-slate-400 font-normal">\u65288 \u20219 \u24847 \u65289 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </label>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <select
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             id="part-of-speech"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u26410 \u25351 \u23450 ">\u26410 \u25351 \u23450 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u21517 \u35422 ">\u21517 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u20182 \u21205 \u35422 ">\u20182 \u21205 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u33258 \u21205 \u35422 ">\u33258 \u21205 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u24418 \u23481 \u35422 ">\u24418 \u23481 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u21103 \u35422 ">\u21103 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u21069 \u32622 \u35422 ">\u21069 \u32622 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u25509 \u32154 \u35422 ">\u25509 \u32154 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u20195 \u21517 \u35422 ">\u20195 \u21517 \u35422 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u29087 \u35486 /\u12452 \u12487 \u12451 \u12458 \u12512 ">\u29087 \u35486 /\u12452 \u12487 \u12451 \u12458 \u12512 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="\uc0\u12381 \u12398 \u20182 ">\u12381 \u12398 \u20182 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </select>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     <!-- \uc0\u26085 \u26412 \u35486 \u12398 \u24847 \u21619 \u65288 \u24517 \u38920 \u65289  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="sm:col-span-4">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <label for="word-meaning" class="block text-xs font-medium text-slate-600 mb-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u26085 \u26412 \u35486 \u12398 \u24847 \u21619  <span class="text-rose-500 font-bold">*</span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </label>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <input
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="text"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             id="word-meaning"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             placeholder="\uc0\u20363 : \u36208 \u12427  / \u32076 \u21942 \u12377 \u12427 "
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             autocomplete="off"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 <!-- \uc0\u12496 \u12522 \u12487 \u12540 \u12471 \u12519 \u12531 \u12456 \u12521 \u12540 \u12513 \u12483 \u12475 \u12540 \u12472  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div id="form-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <span id="form-error-text"></span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 <!-- \uc0\u36865 \u20449 \u12508 \u12479 \u12531  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <p class="text-xs text-slate-400 hidden sm:block">Enter\uc0\u12461 \u12540 \u12391 \u12377 \u12400 \u12420 \u12367 \u36861 \u21152 \u12391 \u12365 \u12414 \u12377 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         type="submit"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         id="add-word-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-6 py-3 sm:py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \uc0\u36861 \u21152 \u12377 \u12427 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </form>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </section>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2         <!-- 6. \uc0\u12487 \u12540 \u12479 \u31649 \u29702 \u12496 \u12540 \u65288 JSON\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u20445 \u23384 \u12539 \u24489 \u20803 \u65289  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <section class="bg-white rounded-2xl border border-slate-200 px-4 sm:px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex items-center gap-2 text-xs text-slate-600">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <span class="font-semibold text-slate-700">\uc0\u12487 \u12540 \u12479 \u31649 \u29702 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <span class="text-slate-400 hidden sm:inline">|</span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <span class="text-slate-500 hidden sm:inline">\uc0\u23450 \u26399 \u30340 \u12394 JSON\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12434 \u12362 \u12377 \u12377 \u12417 \u12375 \u12414 \u12377 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <div class="flex flex-wrap items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     id="export-backup-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 border border-slate-200 px-3 py-2.5 sm:py-2 rounded-xl transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u20445 \u23384  (JSON)
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     id="import-backup-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 border border-slate-200 px-3 py-2.5 sm:py-2 rounded-xl transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u24489 \u20803  (JSON)
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </section>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2         <!-- \uc0\u21336 \u35486 \u12522 \u12473 \u12488 \u12475 \u12463 \u12471 \u12519 \u12531  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <section id="word-list-section" class="space-y-4">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <!-- 4. \uc0\u24489 \u32722 \u12514 \u12540 \u12489  & \u38957 \u25991 \u23383 \u12498 \u12531 \u12488  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="flex items-center gap-2.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <h2 class="text-sm font-semibold text-slate-700">\uc0\u30331 \u37682 \u12375 \u12383 \u21336 \u35486 \u12522 \u12473 \u12488 </h2>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         id="hide-all-revealed-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         class="hidden text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \uc0\u12377 \u12409 \u12390 \u38560 \u12377 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 <div class="flex flex-wrap items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="inline-flex bg-slate-200/80 p-1 rounded-xl" role="group" aria-label="\uc0\u24489 \u32722 \u12514 \u12540 \u12489 \u20999 \u12426 \u26367 \u12360 ">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             data-mode="all"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u12377 \u12409 \u12390 \u34920 \u31034 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             data-mode="hide-en"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u33521 \u35486 \u12434 \u38560 \u12377 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             data-mode="hide-ja"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             \uc0\u26085 \u26412 \u35486 \u12434 \u38560 \u12377 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     <!-- \uc0\u33521 \u35486 \u12434 \u38560 \u12377 \u12514 \u12540 \u12489 \u26178 \u12398 \u12415 \u34920 \u31034 \u12373 \u12428 \u12427 \u12300 \u38957 \u25991 \u23383 \u12434 \u34920 \u31034 \u12301 \u12488 \u12464 \u12523  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         id="toggle-first-letter-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         aria-pressed="false"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-white text-slate-600 border-slate-300 hover:bg-slate-50 shadow-sm"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <span id="toggle-first-letter-dot" class="w-2 h-2 rounded-full bg-slate-300 transition"></span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \uc0\u38957 \u25991 \u23383 \u12434 \u34920 \u31034 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <!-- 3. \uc0\u12501 \u12451 \u12523 \u12479 \u12540  & \u20006 \u12403 \u26367 \u12360 \u12496 \u12540  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="flex flex-wrap items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \uc0\u12481 \u12455 \u12483 \u12463 \u25968 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="inline-flex items-center gap-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <input
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             type="number"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             id="min-checks-input"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             min="0"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             step="1"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             value="0"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             aria-label="\uc0\u12481 \u12455 \u12483 \u12463 \u25968 \u12398 \u19979 \u38480 "
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="w-16 px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-sm sm:text-xs font-semibold text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <span class="text-xs text-slate-600">\uc0\u20491 \u20197 \u19978 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="inline-flex items-center gap-1" role="group" aria-label="\uc0\u12481 \u12455 \u12483 \u12463 \u25968 \u12463 \u12452 \u12483 \u12463 \u32094 \u12426 \u36796 \u12415 ">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button type="button" data-min-checks="0" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600">\uc0\u12377 \u12409 \u12390 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button type="button" data-min-checks="1" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">1+</button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button type="button" data-min-checks="3" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">3+</button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <button type="button" data-min-checks="5" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">5+</button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 <div class="flex flex-wrap items-center justify-between md:justify-end gap-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <span id="filtered-count-label" class="hidden text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <div class="flex items-center gap-2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <label for="sort-select" class="text-xs font-semibold text-slate-600 whitespace-nowrap">\uc0\u20006 \u12403 \u26367 \u12360 </label>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <select
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             id="sort-select"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="newest">\uc0\u26032 \u12375 \u12356 \u38918 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="oldest">\uc0\u21476 \u12356 \u38918 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="checksDesc">\uc0\u12481 \u12455 \u12483 \u12463 \u12364 \u22810 \u12356 \u38918 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <option value="checksAsc">\uc0\u12481 \u12455 \u12483 \u12463 \u12364 \u23569 \u12394 \u12356 \u38918 </option>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </select>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <!-- \uc0\u21336 \u35486 \u19968 \u35239 \u12467 \u12531 \u12486 \u12490  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div id="word-list" class="space-y-3"></div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <!-- \uc0\u31354 \u12398 \u29366 \u24907  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p class="text-sm font-medium text-slate-700 mb-1">\uc0\u12414 \u12384 \u21336 \u35486 \u12364 \u30331 \u37682 \u12373 \u12428 \u12390 \u12356 \u12414 \u12379 \u12435 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p class="text-xs text-slate-500">\uc0\u19978 \u12398 \u12501 \u12457 \u12540 \u12512 \u12363 \u12425 \u36861 \u21152 \u12377 \u12427 \u12363 \u12289 JSON\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12363 \u12425 \u24489 \u20803 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             <!-- \uc0\u12501 \u12451 \u12523 \u12479 \u12540 0\u20214 \u12398 \u29366 \u24907  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div id="filter-empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <div class="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-3 text-amber-500">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p class="text-sm font-medium text-slate-700 mb-1">\uc0\u26465 \u20214 \u12395 \u19968 \u33268 \u12377 \u12427 \u21336 \u35486 \u12364 \u12354 \u12426 \u12414 \u12379 \u12435 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p id="filter-empty-desc" class="text-xs text-slate-500 mb-4">\uc0\u12481 \u12455 \u12483 \u12463 \u25968 \u12398 \u26465 \u20214 \u12434 \u19979 \u12370 \u12390 \u12415 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     type="button"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     id="clear-filter-btn"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-4 py-2 rounded-xl transition cursor-pointer"
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 >
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u32094 \u12426 \u36796 \u12415 \u12434 \u35299 \u38500 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </section>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </main>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2     <!-- \uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u24489 \u20803 \u30906 \u35469 \u12514 \u12540 \u12480 \u12523  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <div id="import-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 animate-modal-pop">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex items-start justify-between gap-3 mb-3">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <h3 id="import-modal-title" class="text-base font-bold text-slate-900">\uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12398 \u24489 \u20803 \u26041 \u27861 \u12434 \u36984 \u25246 </h3>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button type="button" id="import-cancel-x-btn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer" aria-label="\uc0\u38281 \u12376 \u12427 ">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <p id="import-modal-summary" class="text-sm text-slate-600 leading-relaxed mb-4"></p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1.5 mb-5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p><span class="font-semibold text-blue-700">\uc0\u36861 \u21152 \u65288 \u12510 \u12540 \u12472 \u65289 \u65306 </span>\u20170 \u12398 \u21336 \u35486 \u12434 \u27531 \u12375 \u12289 \u37325 \u35079 \u12375 \u12394 \u12356 \u26032 \u35215 \u12487 \u12540 \u12479 \u12398 \u12415 \u36861 \u21152 \u12375 \u12414 \u12377 \u12290 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <p><span class="font-semibold text-rose-700">\uc0\u12377 \u12409 \u12390 \u32622 \u12365 \u25563 \u12360 \u65306 </span>\u20170 \u12398 \u12522 \u12473 \u12488 \u12434 \u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12398 \u20869 \u23481 \u12391 \u19978 \u26360 \u12365 \u12375 \u12414 \u12377 \u12290 </p>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button type="button" id="import-cancel-btn" class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u12461 \u12515 \u12531 \u12475 \u12523 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button type="button" id="import-replace-btn" class="px-4 py-2.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u12377 \u12409 \u12390 \u32622 \u12365 \u25563 \u12360 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 <button type="button" id="import-merge-btn" class="px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition cursor-pointer">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \uc0\u36861 \u21152 \u65288 \u12510 \u12540 \u12472 \u65289 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2     <!-- \uc0\u12488 \u12540 \u12473 \u12488 \u36890 \u30693  -->
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     <div id="toast" class="fixed bottom-5 right-5 z-50 hidden pointer-events-none max-w-[90vw]">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         <div id="toast-box" class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             <span id="toast-message"></span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </div>
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2     <script>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         document.addEventListener('DOMContentLoaded', function () \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             'use strict';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== \uc0\u23450 \u25968 \u12539 \u29366 \u24907 \u31649 \u29702  =====
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const STORAGE_KEY = 'vocab_memo_words_v1';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const SCHEMA_VERSION = 3;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             const POS_BADGE_STYLES = \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u21517 \u35422 ': 'bg-blue-50 text-blue-700 border-blue-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u20182 \u21205 \u35422 ': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u33258 \u21205 \u35422 ': 'bg-teal-50 text-teal-700 border-teal-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u21205 \u35422 ': 'bg-green-50 text-green-700 border-green-200', // \u26087 \u12487 \u12540 \u12479 \u20114 \u25563 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u24418 \u23481 \u35422 ': 'bg-violet-50 text-violet-700 border-violet-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u21103 \u35422 ': 'bg-amber-50 text-amber-700 border-amber-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u21069 \u32622 \u35422 ': 'bg-cyan-50 text-cyan-700 border-cyan-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u25509 \u32154 \u35422 ': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u20195 \u21517 \u35422 ': 'bg-pink-50 text-pink-700 border-pink-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u29087 \u35486 /\u12452 \u12487 \u12451 \u12458 \u12512 ': 'bg-rose-50 text-rose-700 border-rose-200',
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 '\uc0\u12381 \u12398 \u20182 ': 'bg-slate-100 text-slate-700 border-slate-200'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \};
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             let words = [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let toastTimer = null;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let viewMode = 'all'; // 'all' | 'hide-en' | 'hide-ja'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let revealedIds = new Set();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let showFirstLetterGlobal = false;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let hintedIds = new Set();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let minChecksFilter = 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let sortOrder = 'newest'; // 'newest' | 'oldest' | 'checksDesc' | 'checksAsc'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             let pendingImportWords = null;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== DOM\uc0\u35201 \u32032 \u21442 \u29031  =====
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const vocabForm = document.getElementById('vocab-form');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const englishWordInput = document.getElementById('english-word');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const partOfSpeechInput = document.getElementById('part-of-speech');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const wordMeaningInput = document.getElementById('word-meaning');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const duplicateHintEl = document.getElementById('duplicate-hint');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const formErrorEl = document.getElementById('form-error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const formErrorTextEl = document.getElementById('form-error-text');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const wordCountEl = document.getElementById('word-count');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const wordListContainer = document.getElementById('word-list');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const emptyStateEl = document.getElementById('empty-state');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const filterEmptyStateEl = document.getElementById('filter-empty-state');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const filterEmptyDescEl = document.getElementById('filter-empty-desc');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const clearFilterBtn = document.getElementById('clear-filter-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const modeBtns = document.querySelectorAll('.mode-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const hideAllRevealedBtn = document.getElementById('hide-all-revealed-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const toggleFirstLetterBtn = document.getElementById('toggle-first-letter-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const toggleFirstLetterDot = document.getElementById('toggle-first-letter-dot');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const minChecksInput = document.getElementById('min-checks-input');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const presetCheckBtns = document.querySelectorAll('.preset-check-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const filteredCountLabelEl = document.getElementById('filtered-count-label');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const sortSelect = document.getElementById('sort-select');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const exportBackupBtn = document.getElementById('export-backup-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importBackupBtn = document.getElementById('import-backup-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importFileInput = document.getElementById('import-file-input');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importModalEl = document.getElementById('import-modal');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importModalSummaryEl = document.getElementById('import-modal-summary');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importMergeBtn = document.getElementById('import-merge-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importReplaceBtn = document.getElementById('import-replace-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importCancelBtn = document.getElementById('import-cancel-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const importCancelXBtn = document.getElementById('import-cancel-x-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const toastEl = document.getElementById('toast');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const toastBoxEl = document.getElementById('toast-box');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             const toastMessageEl = document.getElementById('toast-message');
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== \uc0\u12504 \u12523 \u12497 \u12540 \u38306 \u25968 \u32676  =====
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u23433 \u20840 \u12394 \u19968 \u24847 ID\u29983 \u25104 \u65288 iPhone Safari\u12539 \u38750 HTTPS\u29872 \u22659 \u12391 \u12418 \u30906 \u23455 \u12395 \u21205 \u20316 \u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function generateId() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** HTML\uc0\u29305 \u27530 \u25991 \u23383 \u12434 \u12456 \u12473 \u12465 \u12540 \u12503 \u65288 XSS\u23550 \u31574 \u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function escapeHtml(str) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (typeof str !== 'string') return '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return str
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .replace(/&/g, '&amp;')
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .replace(/</g, '&lt;')
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .replace(/>/g, '&gt;')
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .replace(/"/g, '&quot;')
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .replace(/'/g, '&#39;');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u26085 \u20184 \u25991 \u23383 \u21015 \u12434  YYYY/MM/DD \u24418 \u24335 \u12395 \u25972 \u24418  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function formatDate(isoString) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!isoString) return '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const d = new Date(isoString);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (Number.isNaN(d.getTime())) return '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const y = d.getFullYear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const m = String(d.getMonth() + 1).padStart(2, '0');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const day = String(d.getDate()).padStart(2, '0');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return `$\{y\}/$\{m\}/$\{day\}`;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u12488 \u12540 \u12473 \u12488 \u36890 \u30693 \u12434 \u34920 \u31034  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function showToast(message, type) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!toastEl || !toastMessageEl || !toastBoxEl) return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 toastMessageEl.textContent = message;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (type === 'error') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toastBoxEl.className = 'bg-rose-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else if (type === 'success') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toastBoxEl.className = 'bg-emerald-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toastBoxEl.className = 'bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 toastEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (toastTimer) clearTimeout(toastTimer);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 toastTimer = setTimeout(() => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toastEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}, 2600);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u12501 \u12457 \u12540 \u12512 \u12456 \u12521 \u12540 \u34920 \u31034 \u12539 \u38750 \u34920 \u31034  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function showFormError(msg) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 formErrorTextEl.textContent = msg;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 formErrorEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function clearFormError() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 formErrorTextEl.textContent = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 formErrorEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u37325 \u35079 \u33521 \u21336 \u35486 \u12498 \u12531 \u12488 \u12434 \u26356 \u26032 \u65288 \u22823 \u25991 \u23383 \u23567 \u25991 \u23383 \u12434 \u21306 \u21029 \u12375 \u12394 \u12356 \u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function updateDuplicateHint() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const val = englishWordInput.value.trim().toLowerCase();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!val) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.textContent = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const matches = words.filter(w => (w.en || '').trim().toLowerCase() === val);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (matches.length > 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.textContent = `\uc0\u8251 \u12300 $\{englishWordInput.value.trim()\}\u12301 \u12399 \u26082 \u12395  $\{matches.length\} \u20214 \u30331 \u37682 \u12373 \u12428 \u12390 \u12356 \u12414 \u12377 \u65288 \u22810 \u32681 \u35486 \u12392 \u12375 \u12390 \u36861 \u21152 \u12391 \u12365 \u12414 \u12377 \u65289 `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     duplicateHintEl.textContent = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u33521 \u21336 \u35486 \u12539 \u29087 \u35486 \u12363 \u12425 \u38957 \u25991 \u23383 \u12498 \u12531 \u12488 \u25991 \u23383 \u21015 \u12434 \u29983 \u25104 \u65288 \u20363 : "apple" -> "a____", "take off" -> "t___ o__"\u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function getFirstLetterHint(text) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (typeof text !== 'string' || !text.trim()) return '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return text
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .trim()
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .split(/\\s+/)
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .map(part => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         const chars = Array.from(part);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         if (chars.length <= 1) return part;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         return chars[0] + '_'.repeat(chars.length - 1);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \})
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     .join(' ');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u21336 \u35486 \u12458 \u12502 \u12472 \u12455 \u12463 \u12488 \u12434 \u27491 \u35215 \u21270 \u65288 \u26087 \u24418 \u24335  word/meaning \u12461 \u12540 \u12420 \u19981 \u36275 \u12501 \u12451 \u12540 \u12523 \u12489 \u12418 \u33258 \u21205 \u35036 \u23436 \u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function normalizeWord(raw) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!raw || typeof raw !== 'object') return null;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const en = typeof raw.en === 'string'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     ? raw.en.trim()
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     : (typeof raw.word === 'string' ? raw.word.trim() : '');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const ja = typeof raw.ja === 'string'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     ? raw.ja.trim()
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     : (typeof raw.meaning === 'string' ? raw.meaning.trim() : '');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!en) return null;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const pos = typeof raw.pos === 'string' && raw.pos.trim() ? raw.pos.trim() : '\uc0\u26410 \u25351 \u23450 ';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const checksNum = Number(raw.checks);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const checks = (Number.isFinite(checksNum) && checksNum >= 0) ? Math.floor(checksNum) : 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const id = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim() : generateId();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const createdAt = (typeof raw.createdAt === 'string' && !Number.isNaN(new Date(raw.createdAt).getTime()))
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     ? raw.createdAt
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     : new Date().toISOString();
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 return \{ id, en, ja, pos, checks, createdAt \};
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u26087 \u37197 \u21015 \u24418 \u24335 \u12539 v1\u12539 v2\u12539 v3\u12539 \u12496 \u12483 \u12463 \u12450 \u12483 \u12503 JSON\u12434 \u26368 \u26032 \u24418 \u24335 \u12408 \u31227 \u34892  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function migrateData(parsed) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 let rawList = null;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (Array.isArray(parsed)) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     rawList = parsed;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.words)) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     rawList = parsed.words;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return null;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const normalized = [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 for (let i = 0; i < rawList.length; i++) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const item = normalizeWord(rawList[i]);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (item) normalized.push(item);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return normalized;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** localStorage \uc0\u12363 \u12425 \u35501 \u12415 \u36796 \u12415  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function loadWords() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 try \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const raw = localStorage.getItem(STORAGE_KEY);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (!raw) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         words = [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const parsed = JSON.parse(raw);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const migrated = migrateData(parsed);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     words = Array.isArray(migrated) ? migrated : [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} catch (err) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     words = [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showToast('\uc0\u20445 \u23384 \u12487 \u12540 \u12479 \u12398 \u35501 \u12415 \u36796 \u12415 \u12395 \u22833 \u25943 \u12375 \u12414 \u12375 \u12383 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** localStorage \uc0\u12408 \u20445 \u23384 \u65288 schemaVersion: 3 \u24418 \u24335 \u65289  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function saveWords() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 try \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const payload = \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         schemaVersion: SCHEMA_VERSION,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         exportedAt: new Date().toISOString(),
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         words: words
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \};
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return true;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} catch (err) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showToast('\uc0\u12487 \u12540 \u12479 \u12398 \u20445 \u23384 \u12395 \u22833 \u25943 \u12375 \u12414 \u12375 \u12383 \u65288 \u23481 \u37327 \u12420 \u35373 \u23450 \u12434 \u30906 \u35469 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u65289 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return false;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             /** \uc0\u37325 \u35079 \u21028 \u23450 \u29992 \u12471 \u12464 \u12493 \u12481 \u12515 \u12461 \u12540  */
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             function getSignatureKey(item) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 return [
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     (item.en || '').trim().toLowerCase(),
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     (item.ja || '').trim().toLowerCase(),
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     (item.pos || '').trim().toLowerCase()
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 ].join('||');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== UI\uc0\u26356 \u26032 \u12539 \u25551 \u30011 \u38306 \u25968  =====
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function updateModeControls() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 modeBtns.forEach(btn => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const isActive = btn.dataset.mode === viewMode;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     btn.className = isActive
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         ? 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         : 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 if (viewMode === 'hide-en') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toggleFirstLetterBtn.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toggleFirstLetterBtn.setAttribute('aria-pressed', showFirstLetterGlobal ? 'true' : 'false');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (showFirstLetterGlobal) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         toggleFirstLetterBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 shadow-sm';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         toggleFirstLetterDot.className = 'w-2 h-2 rounded-full bg-amber-500 transition';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         toggleFirstLetterBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-white text-slate-600 border-slate-300 hover:bg-slate-50 shadow-sm';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         toggleFirstLetterDot.className = 'w-2 h-2 rounded-full bg-slate-300 transition';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toggleFirstLetterBtn.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const hasAnyRevealed = revealedIds.size > 0 || (viewMode === 'hide-en' && hintedIds.size > 0);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (viewMode !== 'all' && hasAnyRevealed) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     hideAllRevealedBtn.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     hideAllRevealedBtn.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function updateFilterControls() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (document.activeElement !== minChecksInput) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     minChecksInput.value = String(minChecksFilter);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 presetCheckBtns.forEach(btn => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const presetVal = Number(btn.dataset.minChecks);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const isActive = presetVal === minChecksFilter;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     btn.className = isActive
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         ? 'preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         : 'preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function getFilteredAndSortedWords() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const filtered = words.filter(item => (item.checks || 0) >= minChecksFilter);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const getTime = (item) => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const t = new Date(item.createdAt).getTime();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return Number.isNaN(t) ? 0 : t;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \};
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 filtered.sort((a, b) => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const ca = a.checks || 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const cb = b.checks || 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const ta = getTime(a);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const tb = getTime(b);
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     if (sortOrder === 'oldest') return ta - tb;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (sortOrder === 'checksDesc') return cb !== ca ? cb - ca : tb - ta;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (sortOrder === 'checksAsc') return ca !== cb ? ca - cb : tb - ta;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return tb - ta; // newest
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 return filtered;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function renderList() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 wordCountEl.textContent = String(words.length);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateModeControls();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateFilterControls();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 wordListContainer.innerHTML = '';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 if (words.length === 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     emptyStateEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filterEmptyStateEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filteredCountLabelEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 emptyStateEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const displayed = getFilteredAndSortedWords();
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 if (minChecksFilter > 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filteredCountLabelEl.textContent = `$\{displayed.length\} / $\{words.length\}\uc0\u20214 `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filteredCountLabelEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filteredCountLabelEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 if (displayed.length === 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filterEmptyDescEl.textContent = `\uc0\u12481 \u12455 \u12483 \u12463 \u25968 \u12364  $\{minChecksFilter\} \u20491 \u20197 \u19978 \u12398 \u21336 \u35486 \u12399 \u35211 \u12388 \u12363 \u12426 \u12414 \u12379 \u12435 \u12391 \u12375 \u12383 \u12290 `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     filterEmptyStateEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 filterEmptyStateEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const fragment = document.createDocumentFragment();
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 displayed.forEach(item => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const card = document.createElement('article');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     const isRevealed = revealedIds.has(item.id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const isEnHidden = viewMode === 'hide-en' && !isRevealed;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const isJaHidden = viewMode === 'hide-ja' && !isRevealed;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     // \uc0\u21697 \u35422 \u12496 \u12483 \u12472 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     let posHtml = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (item.pos && item.pos !== '\uc0\u26410 \u25351 \u23450 ') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         const badgeClass = POS_BADGE_STYLES[item.pos] || 'bg-slate-100 text-slate-700 border-slate-200';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         posHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border $\{badgeClass\}">$\{escapeHtml(item.pos)\}</span>`;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     // \uc0\u33521 \u21336 \u35486 HTML
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     let enHtml = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (viewMode === 'hide-en') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         if (isEnHidden) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             const isHintVisible = showFirstLetterGlobal || hintedIds.has(item.id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             const hintText = getFirstLetterHint(item.en);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             const btnStyle = isHintVisible
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 : 'bg-slate-200 hover:bg-slate-300/80 text-slate-600 border-slate-300/80';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             const btnLabel = isHintVisible
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 ? `<span class="font-mono tracking-wider text-amber-900">$\{escapeHtml(hintText)\}</span>`
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 : '\uc0\u12479 \u12483 \u12503 \u12375 \u12390 \u34920 \u31034 ';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                             const individualHintBtn = !showFirstLetterGlobal
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 ? `<button type="button" data-hint-id="$\{escapeHtml(item.id)\}" class="toggle-hint-btn inline-flex items-center text-[11px] font-semibold px-2.5 py-1.5 rounded-xl border transition cursor-pointer select-none $\{hintedIds.has(item.id) ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'\}">$\{hintedIds.has(item.id) ? '\uc0\u12498 \u12531 \u12488 \u12434 \u38560 \u12377 ' : '\u12498 \u12531 \u12488 '\}</button>`
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 : '';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                             enHtml = `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <div class="inline-flex flex-wrap items-center gap-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <button type="button" data-toggle-id="$\{escapeHtml(item.id)\}" class="toggle-reveal-btn inline-flex items-center gap-1.5 $\{btnStyle\} text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition cursor-pointer select-none">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                         $\{btnLabel\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     $\{individualHintBtn\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             enHtml = `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <button type="button" data-toggle-id="$\{escapeHtml(item.id)\}" class="toggle-reveal-btn text-left text-lg font-bold text-slate-900 break-words cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     $\{escapeHtml(item.en)\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">\uc0\u38560 \u12377 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         enHtml = `<h3 class="text-lg font-bold text-slate-900 break-words">$\{escapeHtml(item.en)\}</h3>`;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     // \uc0\u26085 \u26412 \u35486 \u24847 \u21619 HTML
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     let jaHtml = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (viewMode === 'hide-ja') \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         if (isJaHidden) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             jaHtml = `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <div class="mt-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <button type="button" data-toggle-id="$\{escapeHtml(item.id)\}" class="toggle-reveal-btn inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300/80 text-slate-600 text-xs font-semibold px-3.5 py-1.5 rounded-xl border border-slate-300/80 transition cursor-pointer select-none">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                         \uc0\u12479 \u12483 \u12503 \u12375 \u12390 \u34920 \u31034 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             jaHtml = `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <div class="mt-1.5">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <button type="button" data-toggle-id="$\{escapeHtml(item.id)\}" class="toggle-reveal-btn text-left text-sm text-slate-700 font-medium cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                         $\{escapeHtml(item.ja || '\uc0\u24847 \u21619 \u12399 \u26410 \u20837 \u21147 ')\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                         <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">\uc0\u38560 \u12377 </span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         jaHtml = `<p class="text-sm text-slate-700 font-medium mt-1 break-words">$\{escapeHtml(item.ja || '\uc0\u24847 \u21619 \u12399 \u26410 \u20837 \u21147 ')\}</p>`;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     const dateText = formatDate(item.createdAt);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const checks = item.checks || 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const checkBtnClass = checks > 0
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const checkIconClass = checks > 0 ? 'text-amber-500' : 'text-slate-400';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const decDisabled = checks <= 0 ? 'disabled' : '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const decClass = checks <= 0
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200 cursor-pointer';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     card.innerHTML = `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <div class="flex-1 min-w-0">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 $\{enHtml\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 $\{posHtml\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 $\{dateText ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">$\{dateText\}</span>` : ''\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             $\{jaHtml\}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <div class="inline-flex items-center gap-1">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <button type="button" data-check-inc="$\{escapeHtml(item.id)\}" class="check-inc-btn inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer select-none $\{checkBtnClass\}" title="\uc0\u12481 \u12455 \u12483 \u12463 \u12434 +1">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 $\{checkIconClass\}" viewBox="0 0 20 20" fill="currentColor">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                         <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <span>$\{checks\}</span>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <button type="button" data-check-dec="$\{escapeHtml(item.id)\}" class="check-dec-btn inline-flex items-center justify-center text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition select-none $\{decClass\}" title="\uc0\u12481 \u12455 \u12483 \u12463 \u12434 -1" $\{decDisabled\}>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     -1
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             <button type="button" data-delete-id="$\{escapeHtml(item.id)\}" class="delete-btn inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition cursor-pointer">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 </svg>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                                 \uc0\u21066 \u38500 
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             </button>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         </div>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     fragment.appendChild(card);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 wordListContainer.appendChild(fragment);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== \uc0\u12452 \u12505 \u12531 \u12488 \u12495 \u12531 \u12489 \u12521  =====
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function handleAddWord(e) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 e.preventDefault();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const en = englishWordInput.value.trim();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const ja = wordMeaningInput.value.trim();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const pos = partOfSpeechInput.value || '\uc0\u26410 \u25351 \u23450 ';
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 if (!en && !ja) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showFormError('\uc0\u33521 \u21336 \u35486 \u12392 \u26085 \u26412 \u35486 \u12398 \u24847 \u21619 \u12434 \u20837 \u21147 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 ');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     englishWordInput.focus();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!en) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showFormError('\uc0\u33521 \u21336 \u35486 \u12434 \u20837 \u21147 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 ');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     englishWordInput.focus();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!ja) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showFormError('\uc0\u26085 \u26412 \u35486 \u12398 \u24847 \u21619 \u12434 \u20837 \u21147 \u12375 \u12390 \u12367 \u12384 \u12373 \u12356 \u12290 ');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     wordMeaningInput.focus();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 clearFormError();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 words.unshift(\{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     id: generateId(),
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     en: en,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     ja: ja,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     pos: pos,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     checks: 0,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     createdAt: new Date().toISOString()
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 englishWordInput.value = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 wordMeaningInput.value = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 partOfSpeechInput.value = '\uc0\u26410 \u25351 \u23450 ';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateDuplicateHint();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 englishWordInput.focus();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 showToast(`\uc0\u12300 $\{en\}\u12301 \u12434 \u36861 \u21152 \u12375 \u12414 \u12375 \u12383 `);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function handleExportBackup() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 try \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const now = new Date();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const yyyy = now.getFullYear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const mm = String(now.getMonth() + 1).padStart(2, '0');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const dd = String(now.getDate()).padStart(2, '0');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const filename = `vocab_memo_backup_$\{yyyy\}-$\{mm\}-$\{dd\}.json`;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     const payload = \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         schemaVersion: SCHEMA_VERSION,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         exportedAt: now.toISOString(),
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         words: words
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \};
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                     const blob = new Blob([JSON.stringify(payload, null, 2)], \{ type: 'application/json' \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const url = URL.createObjectURL(blob);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const a = document.createElement('a');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     a.href = url;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     a.download = filename;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     document.body.appendChild(a);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     a.click();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     document.body.removeChild(a);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     setTimeout(() => URL.revokeObjectURL(url), 1000);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showToast(`$\{words.length\}\uc0\u20214 \u12398 \u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12434 \u20445 \u23384 \u12375 \u12414 \u12375 \u12383 `, 'success');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \} catch (err) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showToast('\uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12398 \u20445 \u23384 \u12395 \u22833 \u25943 \u12375 \u12414 \u12375 \u12383 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function closeImportModal() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 pendingImportWords = null;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 importModalEl.classList.add('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function handleImportFileChange(e) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const file = e.target.files && e.target.files[0];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 importFileInput.value = '';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!file) return;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const reader = new FileReader();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 reader.onload = function () \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     try \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         const parsed = JSON.parse(String(reader.result || ''));
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         const migrated = migrateData(parsed);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         if (!migrated) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             showToast('\uc0\u12496 \u12483 \u12463 \u12450 \u12483 \u12503 \u12501 \u12449 \u12452 \u12523 \u12398 \u24418 \u24335 \u12364 \u27491 \u12375 \u12367 \u12354 \u12426 \u12414 \u12379 \u12435 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         if (migrated.length === 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             showToast('\uc0\u26377 \u21177 \u12394 \u21336 \u35486 \u12487 \u12540 \u12479 \u12364 \u21547 \u12414 \u12428 \u12390 \u12356 \u12414 \u12379 \u12435 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                             return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         pendingImportWords = migrated;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         importModalSummaryEl.textContent = `\uc0\u12300 $\{file.name\}\u12301 \u12363 \u12425  $\{migrated.length\} \u20214 \u12398 \u21336 \u35486 \u12434 \u35501 \u12415 \u36796 \u12415 \u12414 \u12375 \u12383 \u12290 \u29694 \u22312 \u12398 \u12522 \u12473 \u12488 \u65288 $\{words.length\} \u20214 \u65289 \u12408 \u12398 \u24489 \u20803 \u26041 \u27861 \u12434 \u36984 \u12435 \u12391 \u12367 \u12384 \u12373 \u12356 \u12290 `;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         importModalEl.classList.remove('hidden');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} catch (err) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         showToast('JSON\uc0\u12501 \u12449 \u12452 \u12523 \u12398 \u35501 \u12415 \u36796 \u12415 \u12395 \u22833 \u25943 \u12375 \u12414 \u12375 \u12383 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \};
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 reader.onerror = function () \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     showToast('\uc0\u12501 \u12449 \u12452 \u12523 \u12398 \u35501 \u12415 \u21462 \u12426 \u12395 \u22833 \u25943 \u12375 \u12414 \u12375 \u12383 ', 'error');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \};
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 reader.readAsText(file, 'utf-8');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function applyImportMerge() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!Array.isArray(pendingImportWords)) return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const existingIds = new Set(words.map(w => w.id));
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const existingSigs = new Set(words.map(getSignatureKey));
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const toAdd = [];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 let skipped = 0;
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 pendingImportWords.forEach(item => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const sig = getSignatureKey(item);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (existingIds.has(item.id) || existingSigs.has(sig)) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         skipped++;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     existingIds.add(item.id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     existingSigs.add(sig);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toAdd.push(item);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 words = [...toAdd, ...words];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateDuplicateHint();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 closeImportModal();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 showToast(
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toAdd.length > 0
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         ? `$\{toAdd.length\}\uc0\u20214 \u12434 \u36861 \u21152 \u12375 \u12414 \u12375 \u12383 \u65288 \u37325 \u35079  $\{skipped\}\u20214 \u12473 \u12461 \u12483 \u12503 \u65289 `
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         : `\uc0\u26032 \u35215 \u36861 \u21152 \u12399 \u12354 \u12426 \u12414 \u12379 \u12435 \u12391 \u12375 \u12383 \u65288 \u37325 \u35079  $\{skipped\}\u20214 \u12473 \u12461 \u12483 \u12503 \u65289 `,
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     toAdd.length > 0 ? 'success' : 'info'
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 );
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             function applyImportReplace() \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (!Array.isArray(pendingImportWords)) return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 words = [...pendingImportWords];
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 revealedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 hintedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateDuplicateHint();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 closeImportModal();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 showToast(`$\{words.length\}\uc0\u20214 \u12398 \u12487 \u12540 \u12479 \u12391 \u24489 \u20803 \u12375 \u12414 \u12375 \u12383 `, 'success');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== \uc0\u12452 \u12505 \u12531 \u12488 \u12522 \u12473 \u12490 \u12540 \u30331 \u37682  =====
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             vocabForm.addEventListener('submit', handleAddWord);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             englishWordInput.addEventListener('input', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 clearFormError();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 updateDuplicateHint();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             wordMeaningInput.addEventListener('input', clearFormError);
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             modeBtns.forEach(btn => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 btn.addEventListener('click', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const nextMode = btn.dataset.mode;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (nextMode === viewMode) return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     viewMode = nextMode;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     revealedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     hintedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             toggleFirstLetterBtn.addEventListener('click', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 showFirstLetterGlobal = !showFirstLetterGlobal;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             hideAllRevealedBtn.addEventListener('click', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 revealedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 hintedIds.clear();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             minChecksInput.addEventListener('input', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const val = Number(minChecksInput.value);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 minChecksFilter = (Number.isFinite(val) && val >= 0) ? Math.floor(val) : 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             presetCheckBtns.forEach(btn => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 btn.addEventListener('click', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const val = Number(btn.dataset.minChecks);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     minChecksFilter = (Number.isFinite(val) && val >= 0) ? Math.floor(val) : 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     minChecksInput.value = String(minChecksFilter);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             clearFilterBtn.addEventListener('click', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 minChecksFilter = 0;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 minChecksInput.value = '0';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             sortSelect.addEventListener('change', () => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 sortOrder = sortSelect.value || 'newest';
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             wordListContainer.addEventListener('click', (e) => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 const incBtn = e.target.closest('.check-inc-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (incBtn) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const target = words.find(w => w.id === incBtn.dataset.checkInc);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (target) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         target.checks = (target.checks || 0) + 1;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const decBtn = e.target.closest('.check-dec-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (decBtn) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const target = words.find(w => w.id === decBtn.dataset.checkDec);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (target && (target.checks || 0) > 0) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         target.checks = target.checks - 1;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const hintBtn = e.target.closest('.toggle-hint-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (hintBtn) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const id = hintBtn.dataset.hintId;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (hintedIds.has(id)) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         hintedIds.delete(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         hintedIds.add(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const toggleBtn = e.target.closest('.toggle-reveal-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (toggleBtn) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const id = toggleBtn.dataset.toggleId;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (revealedIds.has(id)) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         revealedIds.delete(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \} else \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         revealedIds.add(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     return;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2                 const delBtn = e.target.closest('.delete-btn');
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (delBtn) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const id = delBtn.dataset.deleteId;
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     const target = words.find(w => w.id === id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     words = words.filter(w => w.id !== id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     revealedIds.delete(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     hintedIds.delete(id);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     saveWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     updateDuplicateHint();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     if (target) \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                         showToast(`\uc0\u12300 $\{target.en\}\u12301 \u12434 \u21066 \u38500 \u12375 \u12414 \u12375 \u12383 `);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                     \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 \}
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             exportBackupBtn.addEventListener('click', handleExportBackup);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importBackupBtn.addEventListener('click', () => importFileInput.click());
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importFileInput.addEventListener('change', handleImportFileChange);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importMergeBtn.addEventListener('click', applyImportMerge);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importReplaceBtn.addEventListener('click', applyImportReplace);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importCancelBtn.addEventListener('click', closeImportModal);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importCancelXBtn.addEventListener('click', closeImportModal);
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             importModalEl.addEventListener('click', (e) => \{
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2                 if (e.target === importModalEl) closeImportModal();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             \});
+\f1\fs34 \strokec2 \
+\
+
+\f0\fs46 \strokec2             // ===== \uc0\u21021 \u26399 \u21270  =====
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             loadWords();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2             renderList();
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2         \});
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2     </script>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 </body>
+\f1\fs34 \strokec2 \
+
+\f0\fs46 \strokec2 </html>
+\f1\fs34 \strokec2 \
+}
