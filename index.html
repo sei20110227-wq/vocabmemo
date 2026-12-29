@@ -363,6 +363,102 @@
         </div>
     </div>
 
+    <!-- 単語編集モーダル -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 animate-modal-pop">
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <h3 id="edit-modal-title" class="text-base font-bold text-slate-900">登録した単語を編集</h3>
+                <button type="button" id="edit-cancel-x-btn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer" aria-label="閉じる">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form id="edit-word-form" novalidate class="space-y-4">
+                <div>
+                    <label for="edit-english-word" class="block text-xs font-medium text-slate-600 mb-1.5">
+                        英単語 <span class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="edit-english-word"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+                    >
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="edit-part-of-speech" class="block text-xs font-medium text-slate-600 mb-1.5">
+                            品詞
+                        </label>
+                        <select
+                            id="edit-part-of-speech"
+                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
+                        >
+                            <option value="未指定">未指定</option>
+                            <option value="名詞">名詞</option>
+                            <option value="他動詞">他動詞</option>
+                            <option value="自動詞">自動詞</option>
+                            <option value="動詞">動詞（旧データ）</option>
+                            <option value="形容詞">形容詞</option>
+                            <option value="副詞">副詞</option>
+                            <option value="前置詞">前置詞</option>
+                            <option value="接続詞">接続詞</option>
+                            <option value="代名詞">代名詞</option>
+                            <option value="熟語/イディオム">熟語/イディオム</option>
+                            <option value="その他">その他</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="edit-checks-input" class="block text-xs font-medium text-slate-600 mb-1.5">
+                            チェック数（0以上）
+                        </label>
+                        <input
+                            type="number"
+                            id="edit-checks-input"
+                            min="0"
+                            step="1"
+                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+                        >
+                    </div>
+                </div>
+
+                <div>
+                    <label for="edit-word-meaning" class="block text-xs font-medium text-slate-600 mb-1.5">
+                        日本語の意味 <span class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
+                        type="text"
+                        id="edit-word-meaning"
+                        autocomplete="off"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
+                    >
+                </div>
+
+                <div id="edit-form-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="edit-form-error-text"></span>
+                </div>
+
+                <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-1">
+                    <button type="button" id="edit-cancel-btn" class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+                        キャンセル
+                    </button>
+                    <button type="submit" id="edit-save-btn" class="px-5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition cursor-pointer">
+                        保存する
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- トースト通知 -->
     <div id="toast" class="fixed bottom-5 right-5 z-50 hidden pointer-events-none max-w-[90vw]">
         <div id="toast-box" class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg">
@@ -401,6 +497,7 @@
             let minChecksFilter = 0;
             let sortOrder = 'newest'; // 'newest' | 'oldest' | 'checksDesc' | 'checksAsc'
             let pendingImportWords = null;
+            let editingWordId = null;
 
             // ===== DOM要素参照 =====
             const vocabForm = document.getElementById('vocab-form');
@@ -433,6 +530,16 @@
             const importReplaceBtn = document.getElementById('import-replace-btn');
             const importCancelBtn = document.getElementById('import-cancel-btn');
             const importCancelXBtn = document.getElementById('import-cancel-x-btn');
+            const editModalEl = document.getElementById('edit-modal');
+            const editWordForm = document.getElementById('edit-word-form');
+            const editEnglishWordInput = document.getElementById('edit-english-word');
+            const editPartOfSpeechInput = document.getElementById('edit-part-of-speech');
+            const editChecksInput = document.getElementById('edit-checks-input');
+            const editWordMeaningInput = document.getElementById('edit-word-meaning');
+            const editFormErrorEl = document.getElementById('edit-form-error');
+            const editFormErrorTextEl = document.getElementById('edit-form-error-text');
+            const editCancelBtn = document.getElementById('edit-cancel-btn');
+            const editCancelXBtn = document.getElementById('edit-cancel-x-btn');
             const toastEl = document.getElementById('toast');
             const toastBoxEl = document.getElementById('toast-box');
             const toastMessageEl = document.getElementById('toast-message');
@@ -820,6 +927,12 @@
                                     -1
                                 </button>
                             </div>
+                            <button type="button" data-edit-id="${escapeHtml(item.id)}" class="edit-btn inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition cursor-pointer">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                                編集
+                            </button>
                             <button type="button" data-delete-id="${escapeHtml(item.id)}" class="delete-btn inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition cursor-pointer">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -835,6 +948,86 @@
             }
 
             // ===== イベントハンドラ =====
+
+            function showEditError(msg) {
+                editFormErrorTextEl.textContent = msg;
+                editFormErrorEl.classList.remove('hidden');
+            }
+
+            function clearEditError() {
+                editFormErrorTextEl.textContent = '';
+                editFormErrorEl.classList.add('hidden');
+            }
+
+            function openEditModal(wordId) {
+                const target = words.find(w => w.id === wordId);
+                if (!target) return;
+                editingWordId = target.id;
+                clearEditError();
+                editEnglishWordInput.value = target.en || '';
+                editWordMeaningInput.value = target.ja || '';
+                editChecksInput.value = String(target.checks || 0);
+
+                const posValue = target.pos || '未指定';
+                const hasOption = Array.from(editPartOfSpeechInput.options).some(opt => opt.value === posValue);
+                editPartOfSpeechInput.value = hasOption ? posValue : '未指定';
+
+                editModalEl.classList.remove('hidden');
+                editEnglishWordInput.focus();
+            }
+
+            function closeEditModal() {
+                editingWordId = null;
+                clearEditError();
+                editModalEl.classList.add('hidden');
+            }
+
+            function handleSaveEdit(e) {
+                e.preventDefault();
+                if (!editingWordId) return;
+                const target = words.find(w => w.id === editingWordId);
+                if (!target) {
+                    closeEditModal();
+                    return;
+                }
+
+                const en = editEnglishWordInput.value.trim();
+                const ja = editWordMeaningInput.value.trim();
+                const pos = editPartOfSpeechInput.value || '未指定';
+                const rawChecks = Number(editChecksInput.value);
+
+                if (!en && !ja) {
+                    showEditError('英単語と日本語の意味を入力してください。');
+                    editEnglishWordInput.focus();
+                    return;
+                }
+                if (!en) {
+                    showEditError('英単語を入力してください。');
+                    editEnglishWordInput.focus();
+                    return;
+                }
+                if (!ja) {
+                    showEditError('日本語の意味を入力してください。');
+                    editWordMeaningInput.focus();
+                    return;
+                }
+                if (!Number.isFinite(rawChecks) || rawChecks < 0) {
+                    showEditError('チェック数は0以上の数値を入力してください。');
+                    editChecksInput.focus();
+                    return;
+                }
+
+                target.en = en;
+                target.ja = ja;
+                target.pos = pos;
+                target.checks = Math.floor(rawChecks);
+
+                saveWords();
+                renderList();
+                updateDuplicateHint();
+                closeEditModal();
+                showToast(`「${en}」を更新しました`, 'success');
+            }
 
             function handleAddWord(e) {
                 e.preventDefault();
@@ -1103,6 +1296,27 @@
                     if (target) {
                         showToast(`「${target.en}」を削除しました`);
                     }
+                    return;
+                }
+
+                const editBtn = e.target.closest('.edit-btn');
+                if (editBtn) {
+                    openEditModal(editBtn.dataset.editId);
+                }
+            });
+
+            editWordForm.addEventListener('submit', handleSaveEdit);
+            editEnglishWordInput.addEventListener('input', clearEditError);
+            editWordMeaningInput.addEventListener('input', clearEditError);
+            editChecksInput.addEventListener('input', clearEditError);
+            editCancelBtn.addEventListener('click', closeEditModal);
+            editCancelXBtn.addEventListener('click', closeEditModal);
+            editModalEl.addEventListener('click', (e) => {
+                if (e.target === editModalEl) closeEditModal();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && !editModalEl.classList.contains('hidden')) {
+                    closeEditModal();
                 }
             });
 
