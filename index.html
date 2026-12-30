@@ -4,112 +4,925 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>英単語メモ帳 - 苦手克服ノート</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter & Noto Sans JP -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
     <style>
-        /* モバイルタップ時のハイライト最適化 */
+        /* ===== Reset & Design Tokens (Zero External CDN) ===== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        :root {
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+            --text-main: #0f172a;
+            --text-sub: #334155;
+            --text-muted: #64748b;
+            --text-faint: #94a3b8;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-soft: #eff6ff;
+            --primary-border: #bfdbfe;
+            --danger: #e11d48;
+            --danger-soft: #fff1f2;
+            --danger-border: #fecdd3;
+            --success: #059669;
+            --amber: #d97706;
+            --amber-soft: #fffbeb;
+            --amber-border: #fcd34d;
+            --amber-text: #92400e;
+            --indigo: #4338ca;
+            --indigo-soft: #eef2ff;
+            --indigo-border: #c7d2fe;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+            --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.06);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+        }
+        html {
+            font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-sub);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            line-height: 1.5;
+        }
         button, input, select {
+            font-family: inherit;
             -webkit-tap-highlight-color: transparent;
         }
-        /* カード追加時のフェードインアニメーション */
+        .hidden {
+            display: none !important;
+        }
+
+        /* ===== Animations ===== */
         @keyframes fadeIn {
             from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
-        .animate-fade-in {
-            animation: fadeIn 0.2s ease-out forwards;
-        }
-        /* モーダル表示アニメーション */
         @keyframes modalPop {
             from { opacity: 0; transform: scale(0.96) translateY(6px); }
             to { opacity: 1; transform: scale(1) translateY(0); }
         }
+        .animate-fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
         .animate-modal-pop {
             animation: modalPop 0.18s ease-out forwards;
         }
+
+        /* ===== Header ===== */
+        .app-header {
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            box-shadow: var(--shadow-sm);
+        }
+        .header-inner {
+            max-width: 896px;
+            margin: 0 auto;
+            padding: 0 16px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .brand-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            background: var(--primary);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: var(--shadow-sm);
+        }
+        .brand-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .brand-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            display: none;
+        }
+        .count-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-subtle);
+            border: 1px solid var(--border);
+            padding: 5px 12px;
+            border-radius: var(--radius-full);
+            flex-shrink: 0;
+        }
+        .count-label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+        .count-badge {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--primary-hover);
+            background: #dbeafe;
+            padding: 2px 10px;
+            border-radius: var(--radius-full);
+            min-width: 32px;
+            text-align: center;
+        }
+
+        /* ===== Main Layout ===== */
+        .main-container {
+            flex: 1;
+            width: 100%;
+            max-width: 896px;
+            margin: 0 auto;
+            padding: 20px 16px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-sub);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ===== Form ===== */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .field-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .req {
+            color: var(--danger);
+            font-weight: 700;
+        }
+        .opt {
+            color: var(--text-faint);
+            font-weight: 400;
+        }
+        .input-control {
+            width: 100%;
+            padding: 11px 14px;
+            background: var(--bg-page);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            color: var(--text-main);
+            transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+        }
+        .input-control:focus {
+            outline: none;
+            background: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+        }
+        .input-control::placeholder {
+            color: var(--text-faint);
+        }
+        .duplicate-hint {
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--amber-text);
+            background: var(--amber-soft);
+            border: 1px solid var(--amber-border);
+            border-radius: var(--radius-sm);
+            padding: 6px 10px;
+            line-height: 1.4;
+        }
+        .error-box {
+            margin-top: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #be123c;
+            background: var(--danger-soft);
+            border: 1px solid var(--danger-border);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .form-actions {
+            margin-top: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .form-hint-desktop {
+            font-size: 12px;
+            color: var(--text-faint);
+            display: none;
+        }
+
+        /* ===== Buttons ===== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: 1px solid transparent;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 10px 14px;
+            cursor: pointer;
+            transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.15s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+            box-shadow: var(--shadow-sm);
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+        .btn-secondary {
+            background: var(--bg-subtle);
+            color: var(--text-sub);
+            border-color: var(--border);
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: #e2e8f0;
+        }
+        .btn-danger-soft {
+            background: var(--danger-soft);
+            color: #be123c;
+            border-color: var(--danger-border);
+        }
+        .btn-danger-soft:hover:not(:disabled) {
+            background: #ffe4e6;
+        }
+        .btn-ghost {
+            background: transparent;
+            color: var(--text-muted);
+            padding: 7px 10px;
+            font-size: 12px;
+            border-radius: var(--radius-sm);
+        }
+        .btn-ghost:hover:not(:disabled) {
+            background: var(--bg-subtle);
+            color: var(--text-main);
+        }
+        .btn-ghost-danger:hover:not(:disabled) {
+            background: var(--danger-soft);
+            color: var(--danger);
+        }
+        .btn-ghost-primary:hover:not(:disabled) {
+            background: var(--primary-soft);
+            color: var(--primary-hover);
+        }
+        .btn-full-mobile {
+            width: 100%;
+        }
+
+        /* ===== Backup Bar ===== */
+        .backup-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .backup-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+        .backup-info strong {
+            color: var(--text-sub);
+        }
+        .backup-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .backup-actions .btn {
+            flex: 1 1 auto;
+            font-size: 12px;
+            padding: 10px 12px;
+        }
+
+        /* ===== Review Mode & Controls ===== */
+        .list-section {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .mode-header {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .mode-title-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .mode-controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .segmented-control {
+            display: inline-flex;
+            background: #e2e8f0;
+            padding: 4px;
+            border-radius: var(--radius-md);
+            gap: 2px;
+        }
+        .mode-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+        }
+        .mode-btn.active {
+            background: #fff;
+            color: var(--text-main);
+            box-shadow: var(--shadow-sm);
+        }
+        .hint-toggle-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-strong);
+            background: #fff;
+            color: var(--text-muted);
+            cursor: pointer;
+            box-shadow: var(--shadow-sm);
+        }
+        .hint-toggle-btn.active {
+            background: var(--amber-soft);
+            color: var(--amber-text);
+            border-color: var(--amber-border);
+        }
+        .hint-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--border-strong);
+        }
+        .hint-toggle-btn.active .hint-dot {
+            background: var(--amber);
+        }
+        .hide-all-btn {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--primary-hover);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            padding: 5px 10px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+        }
+
+        /* ===== Filter & Sort Bar ===== */
+        .filter-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .filter-label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-sub);
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .num-input {
+            width: 64px;
+            padding: 5px 8px;
+            background: var(--bg-page);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text-main);
+        }
+        .num-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background: #fff;
+        }
+        .chip-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .preset-check-btn {
+            padding: 5px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-page);
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .preset-check-btn.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+        .sort-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .sort-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .select-sm {
+            padding: 7px 10px;
+            background: var(--bg-page);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-main);
+        }
+        .reshuffle-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 7px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--indigo);
+            background: var(--indigo-soft);
+            border: 1px solid var(--indigo-border);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+        }
+        .filtered-pill {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--primary-hover);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            padding: 3px 10px;
+            border-radius: var(--radius-full);
+        }
+
+        /* ===== Word Cards ===== */
+        .word-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .word-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .word-main {
+            flex: 1;
+            min-width: 0;
+        }
+        .word-top-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px 10px;
+        }
+        .word-en {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-main);
+            word-break: break-word;
+        }
+        .word-ja {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-sub);
+            margin-top: 6px;
+            word-break: break-word;
+        }
+        .word-date {
+            font-size: 11px;
+            color: var(--text-faint);
+            white-space: nowrap;
+        }
+        .pos-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid transparent;
+        }
+        .pos-noun { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .pos-vt { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .pos-vi { background: #f0fdfa; color: #0f766e; border-color: #99f6e4; }
+        .pos-verb { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+        .pos-adj { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+        .pos-adv { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .pos-prep { background: #ecfeff; color: #0e7490; border-color: #a5f3fc; }
+        .pos-conj { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+        .pos-pron { background: #fdf2f8; color: #be185d; border-color: #fbcfe8; }
+        .pos-idiom { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+        .pos-other { background: #f1f5f9; color: #334155; border-color: #e2e8f0; }
+
+        .reveal-wrap {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .reveal-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 7px 14px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-strong);
+            background: #e2e8f0;
+            color: var(--text-sub);
+            cursor: pointer;
+        }
+        .reveal-btn.hint-shown {
+            background: var(--amber-soft);
+            color: var(--amber-text);
+            border-color: var(--amber-border);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            letter-spacing: 0.08em;
+        }
+        .revealed-text-btn {
+            border: none;
+            background: transparent;
+            text-align: left;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 6px;
+            margin-left: -6px;
+            border-radius: var(--radius-sm);
+        }
+        .revealed-text-btn:hover {
+            background: var(--primary-soft);
+        }
+        .rehide-tag {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--primary);
+            background: var(--primary-soft);
+            padding: 2px 6px;
+            border-radius: 5px;
+        }
+        .indiv-hint-btn {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .indiv-hint-btn.active {
+            background: var(--amber-soft);
+            color: var(--amber-text);
+            border-color: var(--amber-border);
+        }
+
+        .word-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 10px;
+            border-top: 1px solid var(--bg-subtle);
+            flex-shrink: 0;
+        }
+        .check-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .check-inc-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--bg-page);
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .check-inc-btn.has-checks {
+            background: var(--amber-soft);
+            color: var(--amber-text);
+            border-color: var(--amber-border);
+        }
+        .check-dec-btn {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: #fff;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .check-dec-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .card-right-btns {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* ===== Empty States ===== */
+        .empty-state {
+            background: #fff;
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius-lg);
+            padding: 40px 20px;
+            text-align: center;
+        }
+        .empty-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--bg-subtle);
+            color: var(--text-faint);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+        }
+        .empty-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-sub);
+            margin-bottom: 4px;
+        }
+        .empty-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        /* ===== Modals ===== */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            background: rgba(15, 23, 42, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal-box {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            width: 100%;
+            max-width: 440px;
+            padding: 20px;
+        }
+        .modal-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+        .modal-close {
+            border: none;
+            background: transparent;
+            color: var(--text-faint);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 8px;
+        }
+        .modal-summary {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
+        .modal-note {
+            background: var(--bg-page);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .modal-actions {
+            display: flex;
+            flex-direction: column-reverse;
+            gap: 8px;
+            margin-top: 16px;
+        }
+        .modal-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        .modal-field {
+            margin-bottom: 12px;
+        }
+
+        /* ===== Toast ===== */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            pointer-events: none;
+            max-width: 90vw;
+        }
+        .toast-box {
+            background: var(--text-main);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+        }
+        .toast-box.error {
+            background: var(--danger);
+        }
+        .toast-box.success {
+            background: var(--success);
+        }
+
+        /* ===== Responsive (sm: 640px+) ===== */
+        @media (min-width: 640px) {
+            .brand-sub { display: block; }
+            .card-section { padding: 20px; }
+            .form-grid { grid-template-columns: 5fr 3fr 4fr; }
+            .form-actions { flex-direction: row; align-items: center; justify-content: space-between; }
+            .form-hint-desktop { display: block; }
+            .btn-full-mobile { width: auto; }
+            .backup-bar { flex-direction: row; align-items: center; justify-content: space-between; }
+            .backup-actions .btn { flex: 0 0 auto; }
+            .mode-header { flex-direction: row; align-items: center; justify-content: space-between; }
+            .filter-bar { flex-direction: row; align-items: center; justify-content: space-between; }
+            .word-card { flex-direction: row; align-items: center; justify-content: space-between; }
+            .word-actions { padding-top: 0; border-top: none; justify-content: flex-end; }
+            .modal-actions { flex-direction: row; justify-content: flex-end; }
+        }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+<body>
 
-    <!-- ヘッダー -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-                <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+    <!-- Header -->
+    <header class="app-header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                     </svg>
                 </div>
-                <div class="min-w-0">
-                    <h1 class="text-lg font-bold text-slate-900 leading-tight truncate">英単語メモ帳</h1>
-                    <p class="text-xs text-slate-500 hidden sm:block">間違えた単語を記録して復習につなげよう</p>
+                <div style="min-width:0;">
+                    <h1 class="brand-title">英単語メモ帳</h1>
+                    <p class="brand-sub">間違えた単語を記録して復習につなげよう</p>
                 </div>
             </div>
 
-            <!-- 登録単語数バッジ -->
-            <div class="flex items-center gap-2 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full shrink-0">
-                <span class="text-xs font-medium text-slate-600">登録数</span>
-                <span id="word-count" class="text-sm font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full min-w-[2rem] text-center">0</span>
+            <div class="count-pill">
+                <span class="count-label">登録数</span>
+                <span id="word-count" class="count-badge">0</span>
             </div>
         </div>
     </header>
 
-    <!-- メインコンテンツ -->
-    <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-5">
+    <!-- Main Content -->
+    <main class="main-container">
 
-        <!-- 1. 単語追加フォームカード -->
-        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6">
-            <h2 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <!-- 1. Add Word Form -->
+        <section class="card-section">
+            <h2 class="section-title">
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="#2563eb" stroke-width="2.2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
                 間違えた単語を追加
             </h2>
 
-            <form id="vocab-form" novalidate class="space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4">
-                    <!-- 英単語（必須） -->
-                    <div class="sm:col-span-5">
-                        <label for="english-word" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            英単語 <span class="text-rose-500 font-bold">*</span>
-                        </label>
+            <form id="vocab-form" novalidate>
+                <div class="form-grid">
+                    <div>
+                        <label for="english-word" class="field-label">英単語 <span class="req">*</span></label>
                         <input
                             type="text"
                             id="english-word"
+                            class="input-control"
                             placeholder="例: run / take off"
                             autocomplete="off"
                             autocapitalize="none"
                             spellcheck="false"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
                         >
-                        <!-- 重複単語のヒント通知（多義語対応） -->
-                        <p id="duplicate-hint" class="hidden mt-1.5 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug"></p>
+                        <p id="duplicate-hint" class="duplicate-hint hidden"></p>
                     </div>
 
-                    <!-- 品詞（任意） -->
-                    <div class="sm:col-span-3">
-                        <label for="part-of-speech" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            品詞 <span class="text-slate-400 font-normal">（任意）</span>
-                        </label>
-                        <select
-                            id="part-of-speech"
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
-                        >
+                    <div>
+                        <label for="part-of-speech" class="field-label">品詞 <span class="opt">（任意）</span></label>
+                        <select id="part-of-speech" class="input-control">
                             <option value="未指定">未指定</option>
                             <option value="名詞">名詞</option>
                             <option value="他動詞">他動詞</option>
@@ -124,38 +937,26 @@
                         </select>
                     </div>
 
-                    <!-- 日本語の意味（必須） -->
-                    <div class="sm:col-span-4">
-                        <label for="word-meaning" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            日本語の意味 <span class="text-rose-500 font-bold">*</span>
-                        </label>
+                    <div>
+                        <label for="word-meaning" class="field-label">日本語の意味 <span class="req">*</span></label>
                         <input
                             type="text"
                             id="word-meaning"
+                            class="input-control"
                             placeholder="例: 走る / 経営する"
                             autocomplete="off"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
                         >
                     </div>
                 </div>
 
-                <!-- バリデーションエラーメッセージ -->
-                <div id="form-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                <div id="form-error" role="alert" class="error-box hidden">
                     <span id="form-error-text"></span>
                 </div>
 
-                <!-- 送信ボタン -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                    <p class="text-xs text-slate-400 hidden sm:block">Enterキーですばやく追加できます</p>
-                    <button
-                        type="submit"
-                        id="add-word-btn"
-                        class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-6 py-3 sm:py-2.5 rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <div class="form-actions">
+                    <p class="form-hint-desktop">Enterキーですばやく追加できます</p>
+                    <button type="submit" id="add-word-btn" class="btn btn-primary btn-full-mobile">
+                        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
                         </svg>
                         追加する
@@ -164,253 +965,134 @@
             </form>
         </section>
 
-        <!-- 6. データ管理バー（JSONバックアップ保存・復元） -->
-        <section class="bg-white rounded-2xl border border-slate-200 px-4 sm:px-5 py-3.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2 text-xs text-slate-600">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-                </svg>
-                <span class="font-semibold text-slate-700">データ管理</span>
-                <span class="text-slate-400 hidden sm:inline">|</span>
-                <span class="text-slate-500 hidden sm:inline">定期的なJSONバックアップをおすすめします</span>
+        <!-- 7. Data Backup Bar -->
+        <section class="card-section backup-bar">
+            <div class="backup-info">
+                <strong>データ管理</strong>
+                <span>定期的なJSONバックアップをおすすめします</span>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    id="export-backup-btn"
-                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 border border-slate-200 px-3 py-2.5 sm:py-2 rounded-xl transition cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
+            <div class="backup-actions">
+                <button type="button" id="export-backup-btn" class="btn btn-secondary">
                     バックアップ保存 (JSON)
                 </button>
-                <button
-                    type="button"
-                    id="import-backup-btn"
-                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 active:bg-slate-200 border border-slate-200 px-3 py-2.5 sm:py-2 rounded-xl transition cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                    </svg>
+                <button type="button" id="import-backup-btn" class="btn btn-secondary">
                     バックアップ復元 (JSON)
                 </button>
-                <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+                <!-- Accept .json and plain text/any so iPhone Safari never blocks selection -->
+                <input type="file" id="import-file-input" accept=".json,application/json,text/plain,*/*" class="hidden">
             </div>
         </section>
 
-        <!-- 単語リストセクション -->
-        <section id="word-list-section" class="space-y-4">
-            <!-- 4. 復習モード & 頭文字ヒント -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5">
-                    <h2 class="text-sm font-semibold text-slate-700">登録した単語リスト</h2>
-                    <button
-                        type="button"
-                        id="hide-all-revealed-btn"
-                        class="hidden text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
-                    >
-                        すべて隠す
-                    </button>
+        <!-- Word List Section -->
+        <section class="list-section">
+            <!-- 2. Review Mode & Initial Letter Hint -->
+            <div class="mode-header">
+                <div class="mode-title-row">
+                    <h2 class="section-title">登録した単語リスト</h2>
+                    <button type="button" id="hide-all-revealed-btn" class="hide-all-btn hidden">すべて隠す</button>
                 </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="inline-flex bg-slate-200/80 p-1 rounded-xl" role="group" aria-label="復習モード切り替え">
-                        <button
-                            type="button"
-                            data-mode="all"
-                            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm"
-                        >
-                            すべて表示
-                        </button>
-                        <button
-                            type="button"
-                            data-mode="hide-en"
-                            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
-                        >
-                            英語を隠す
-                        </button>
-                        <button
-                            type="button"
-                            data-mode="hide-ja"
-                            class="mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900"
-                        >
-                            日本語を隠す
-                        </button>
+                <div class="mode-controls-row">
+                    <div class="segmented-control" role="group" aria-label="復習モード切り替え">
+                        <button type="button" data-mode="all" class="mode-btn active">すべて表示</button>
+                        <button type="button" data-mode="hide-en" class="mode-btn">英語を隠す</button>
+                        <button type="button" data-mode="hide-ja" class="mode-btn">日本語を隠す</button>
                     </div>
-
-                    <!-- 英語を隠すモード時のみ表示される「頭文字を表示」トグル -->
-                    <button
-                        type="button"
-                        id="toggle-first-letter-btn"
-                        aria-pressed="false"
-                        class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-white text-slate-600 border-slate-300 hover:bg-slate-50 shadow-sm"
-                    >
-                        <span id="toggle-first-letter-dot" class="w-2 h-2 rounded-full bg-slate-300 transition"></span>
+                    <button type="button" id="toggle-first-letter-btn" aria-pressed="false" class="hint-toggle-btn hidden">
+                        <span class="hint-dot"></span>
                         頭文字を表示
                     </button>
                 </div>
             </div>
 
-            <!-- 3. フィルター & 並び替えバー -->
-            <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-semibold text-slate-700 flex items-center gap-1">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-amber-500" viewBox="0 0 20 20" fill="currentColor">
-                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                        </svg>
-                        チェック数
-                    </span>
-                    <div class="inline-flex items-center gap-1.5">
-                        <input
-                            type="number"
-                            id="min-checks-input"
-                            min="0"
-                            step="1"
-                            value="0"
-                            aria-label="チェック数の下限"
-                            class="w-16 px-2 py-1 bg-slate-50 border border-slate-300 rounded-lg text-sm sm:text-xs font-semibold text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                        >
-                        <span class="text-xs text-slate-600">個以上</span>
-                    </div>
-                    <div class="inline-flex items-center gap-1" role="group" aria-label="チェック数クイック絞り込み">
-                        <button type="button" data-min-checks="0" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600">すべて</button>
-                        <button type="button" data-min-checks="1" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">1+</button>
-                        <button type="button" data-min-checks="3" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">3+</button>
-                        <button type="button" data-min-checks="5" class="preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100">5+</button>
+            <!-- 4. Filter & Sort Bar -->
+            <div class="card-section filter-bar">
+                <div class="filter-group">
+                    <span class="filter-label">✓ チェック数</span>
+                    <input type="number" id="min-checks-input" min="0" step="1" value="0" class="num-input" aria-label="チェック数の下限">
+                    <span style="font-size:12px; color:var(--text-muted);">個以上</span>
+                    <div class="chip-group" role="group" aria-label="チェック数クイック絞り込み">
+                        <button type="button" data-min-checks="0" class="preset-check-btn active">すべて</button>
+                        <button type="button" data-min-checks="1" class="preset-check-btn">1+</button>
+                        <button type="button" data-min-checks="3" class="preset-check-btn">3+</button>
+                        <button type="button" data-min-checks="5" class="preset-check-btn">5+</button>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between md:justify-end gap-3">
-                    <span id="filtered-count-label" class="hidden text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-full"></span>
-                    <div class="flex items-center gap-2">
-                        <label for="sort-select" class="text-xs font-semibold text-slate-600 whitespace-nowrap">並び替え</label>
-                        <select
-                            id="sort-select"
-                            class="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
-                        >
+                <div class="sort-group">
+                    <span id="filtered-count-label" class="filtered-pill hidden"></span>
+                    <div class="sort-controls">
+                        <label for="sort-select" class="filter-label">並び替え</label>
+                        <select id="sort-select" class="select-sm">
                             <option value="newest">新しい順</option>
                             <option value="oldest">古い順</option>
                             <option value="checksDesc">チェックが多い順</option>
                             <option value="checksAsc">チェックが少ない順</option>
                             <option value="shuffle">シャッフル（ランダム）</option>
                         </select>
-                        <button
-                            type="button"
-                            id="reshuffle-btn"
-                            class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 active:bg-indigo-200 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                            title="もう一度シャッフル"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                            </svg>
-                            もう一度シャッフル
-                        </button>
+                        <button type="button" id="reshuffle-btn" class="reshuffle-btn hidden">もう一度シャッフル</button>
                     </div>
                 </div>
             </div>
 
-            <!-- 単語一覧コンテナ -->
-            <div id="word-list" class="space-y-3"></div>
+            <!-- Word Cards -->
+            <div id="word-list" class="word-list"></div>
 
-            <!-- 空の状態 -->
-            <div id="empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
-                <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3 text-slate-400">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <!-- Empty State -->
+            <div id="empty-state" class="empty-state hidden">
+                <div class="empty-icon">
+                    <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                     </svg>
                 </div>
-                <p class="text-sm font-medium text-slate-700 mb-1">まだ単語が登録されていません</p>
-                <p class="text-xs text-slate-500">上のフォームから追加するか、JSONバックアップから復元してください。</p>
+                <p class="empty-title">まだ単語が登録されていません</p>
+                <p class="empty-desc">上のフォームから追加するか、JSONバックアップから復元してください。</p>
             </div>
 
-            <!-- フィルター0件の状態 -->
-            <div id="filter-empty-state" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
-                <div class="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-3 text-amber-500">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                    </svg>
-                </div>
-                <p class="text-sm font-medium text-slate-700 mb-1">条件に一致する単語がありません</p>
-                <p id="filter-empty-desc" class="text-xs text-slate-500 mb-4">チェック数の条件を下げてみてください。</p>
-                <button
-                    type="button"
-                    id="clear-filter-btn"
-                    class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-4 py-2 rounded-xl transition cursor-pointer"
-                >
-                    絞り込みを解除
-                </button>
+            <!-- Filter Empty State -->
+            <div id="filter-empty-state" class="empty-state hidden">
+                <p class="empty-title">条件に一致する単語がありません</p>
+                <p id="filter-empty-desc" class="empty-desc">チェック数の条件を下げてみてください。</p>
+                <button type="button" id="clear-filter-btn" class="btn btn-secondary">絞り込みを解除</button>
             </div>
         </section>
     </main>
 
-    <!-- バックアップ復元確認モーダル -->
-    <div id="import-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 animate-modal-pop">
-            <div class="flex items-start justify-between gap-3 mb-3">
-                <h3 id="import-modal-title" class="text-base font-bold text-slate-900">バックアップの復元方法を選択</h3>
-                <button type="button" id="import-cancel-x-btn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer" aria-label="閉じる">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
+    <!-- Backup Import Modal -->
+    <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+        <div class="modal-box animate-modal-pop">
+            <div class="modal-header">
+                <h3 id="import-modal-title" class="modal-title">バックアップの復元方法を選択</h3>
+                <button type="button" id="import-cancel-x-btn" class="modal-close" aria-label="閉じる">✕</button>
             </div>
-            <p id="import-modal-summary" class="text-sm text-slate-600 leading-relaxed mb-4"></p>
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600 space-y-1.5 mb-5">
-                <p><span class="font-semibold text-blue-700">追加（マージ）：</span>今の単語を残し、重複しない新規データのみ追加します。</p>
-                <p><span class="font-semibold text-rose-700">すべて置き換え：</span>今のリストをバックアップの内容で上書きします。</p>
+            <p id="import-modal-summary" class="modal-summary"></p>
+            <div class="modal-note">
+                <p><strong style="color:var(--primary-hover);">追加（マージ）：</strong>今の単語を残し、重複しない新規データのみ追加します。</p>
+                <p><strong style="color:#be123c;">すべて置き換え：</strong>今のリストをバックアップの内容で上書きします。</p>
             </div>
-            <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
-                <button type="button" id="import-cancel-btn" class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
-                    キャンセル
-                </button>
-                <button type="button" id="import-replace-btn" class="px-4 py-2.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer">
-                    すべて置き換え
-                </button>
-                <button type="button" id="import-merge-btn" class="px-4 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition cursor-pointer">
-                    追加（マージ）
-                </button>
+            <div class="modal-actions">
+                <button type="button" id="import-cancel-btn" class="btn btn-secondary">キャンセル</button>
+                <button type="button" id="import-replace-btn" class="btn btn-danger-soft">すべて置き換え</button>
+                <button type="button" id="import-merge-btn" class="btn btn-primary">追加（マージ）</button>
             </div>
         </div>
     </div>
 
-    <!-- 単語編集モーダル -->
-    <div id="edit-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
-        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 animate-modal-pop">
-            <div class="flex items-start justify-between gap-3 mb-4">
-                <h3 id="edit-modal-title" class="text-base font-bold text-slate-900">登録した単語を編集</h3>
-                <button type="button" id="edit-cancel-x-btn" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition cursor-pointer" aria-label="閉じる">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
+    <!-- Edit Word Modal -->
+    <div id="edit-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="modal-box animate-modal-pop">
+            <div class="modal-header">
+                <h3 id="edit-modal-title" class="modal-title">登録した単語を編集</h3>
+                <button type="button" id="edit-cancel-x-btn" class="modal-close" aria-label="閉じる">✕</button>
             </div>
-
-            <form id="edit-word-form" novalidate class="space-y-4">
-                <div>
-                    <label for="edit-english-word" class="block text-xs font-medium text-slate-600 mb-1.5">
-                        英単語 <span class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="text"
-                        id="edit-english-word"
-                        autocomplete="off"
-                        autocapitalize="none"
-                        spellcheck="false"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                    >
+            <form id="edit-word-form" novalidate>
+                <div class="modal-field">
+                    <label for="edit-english-word" class="field-label">英単語 <span class="req">*</span></label>
+                    <input type="text" id="edit-english-word" class="input-control" autocomplete="off" autocapitalize="none" spellcheck="false">
                 </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="modal-grid-2 modal-field">
                     <div>
-                        <label for="edit-part-of-speech" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            品詞
-                        </label>
-                        <select
-                            id="edit-part-of-speech"
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition cursor-pointer"
-                        >
+                        <label for="edit-part-of-speech" class="field-label">品詞</label>
+                        <select id="edit-part-of-speech" class="input-control">
                             <option value="未指定">未指定</option>
                             <option value="名詞">名詞</option>
                             <option value="他動詞">他動詞</option>
@@ -425,147 +1107,118 @@
                             <option value="その他">その他</option>
                         </select>
                     </div>
-
                     <div>
-                        <label for="edit-checks-input" class="block text-xs font-medium text-slate-600 mb-1.5">
-                            チェック数（0以上）
-                        </label>
-                        <input
-                            type="number"
-                            id="edit-checks-input"
-                            min="0"
-                            step="1"
-                            class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                        >
+                        <label for="edit-checks-input" class="field-label">チェック数（0以上）</label>
+                        <input type="number" id="edit-checks-input" min="0" step="1" class="input-control">
                     </div>
                 </div>
-
-                <div>
-                    <label for="edit-word-meaning" class="block text-xs font-medium text-slate-600 mb-1.5">
-                        日本語の意味 <span class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="text"
-                        id="edit-word-meaning"
-                        autocomplete="off"
-                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:bg-white transition"
-                    >
+                <div class="modal-field">
+                    <label for="edit-word-meaning" class="field-label">日本語の意味 <span class="req">*</span></label>
+                    <input type="text" id="edit-word-meaning" class="input-control" autocomplete="off">
                 </div>
-
-                <div id="edit-form-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
+                <div id="edit-form-error" role="alert" class="error-box hidden">
                     <span id="edit-form-error-text"></span>
                 </div>
-
-                <div class="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end pt-1">
-                    <button type="button" id="edit-cancel-btn" class="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
-                        キャンセル
-                    </button>
-                    <button type="submit" id="edit-save-btn" class="px-5 py-2.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm transition cursor-pointer">
-                        保存する
-                    </button>
+                <div class="modal-actions">
+                    <button type="button" id="edit-cancel-btn" class="btn btn-secondary">キャンセル</button>
+                    <button type="submit" id="edit-save-btn" class="btn btn-primary">保存する</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- トースト通知 -->
-    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden pointer-events-none max-w-[90vw]">
-        <div id="toast-box" class="bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg">
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+        <div id="toast-box" class="toast-box">
             <span id="toast-message"></span>
         </div>
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
+        (function () {
             'use strict';
 
-            // ===== 定数・状態管理 =====
-            const STORAGE_KEY = 'vocab_memo_words_v1';
-            const SCHEMA_VERSION = 3;
+            // ===== Constants & State =====
+            var STORAGE_KEY = 'vocab_memo_words_v1';
+            var SCHEMA_VERSION = 3;
 
-            const POS_BADGE_STYLES = {
-                '名詞': 'bg-blue-50 text-blue-700 border-blue-200',
-                '他動詞': 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                '自動詞': 'bg-teal-50 text-teal-700 border-teal-200',
-                '動詞': 'bg-green-50 text-green-700 border-green-200', // 旧データ互換
-                '形容詞': 'bg-violet-50 text-violet-700 border-violet-200',
-                '副詞': 'bg-amber-50 text-amber-700 border-amber-200',
-                '前置詞': 'bg-cyan-50 text-cyan-700 border-cyan-200',
-                '接続詞': 'bg-indigo-50 text-indigo-700 border-indigo-200',
-                '代名詞': 'bg-pink-50 text-pink-700 border-pink-200',
-                '熟語/イディオム': 'bg-rose-50 text-rose-700 border-rose-200',
-                'その他': 'bg-slate-100 text-slate-700 border-slate-200'
+            var POS_CLASS_MAP = {
+                '名詞': 'pos-noun',
+                '他動詞': 'pos-vt',
+                '自動詞': 'pos-vi',
+                '動詞': 'pos-verb',
+                '形容詞': 'pos-adj',
+                '副詞': 'pos-adv',
+                '前置詞': 'pos-prep',
+                '接続詞': 'pos-conj',
+                '代名詞': 'pos-pron',
+                '熟語/イディオム': 'pos-idiom',
+                'その他': 'pos-other'
             };
 
-            let words = [];
-            let toastTimer = null;
-            let viewMode = 'all'; // 'all' | 'hide-en' | 'hide-ja'
-            let revealedIds = new Set();
-            let showFirstLetterGlobal = false;
-            let hintedIds = new Set();
-            let minChecksFilter = 0;
-            let sortOrder = 'newest'; // 'newest' | 'oldest' | 'checksDesc' | 'checksAsc' | 'shuffle'
-            let shuffleOrder = []; // シャッフル順のID配列（カード操作で順番が崩れないように保持）
-            let pendingImportWords = null;
-            let editingWordId = null;
+            var words = [];
+            var toastTimer = null;
+            var viewMode = 'all'; // 'all' | 'hide-en' | 'hide-ja'
+            var revealedIds = new Set();
+            var showFirstLetterGlobal = false;
+            var hintedIds = new Set();
+            var minChecksFilter = 0;
+            var sortOrder = 'newest'; // 'newest' | 'oldest' | 'checksDesc' | 'checksAsc' | 'shuffle'
+            var shuffleOrder = [];
+            var pendingImportWords = null;
+            var editingWordId = null;
 
-            // ===== DOM要素参照 =====
-            const vocabForm = document.getElementById('vocab-form');
-            const englishWordInput = document.getElementById('english-word');
-            const partOfSpeechInput = document.getElementById('part-of-speech');
-            const wordMeaningInput = document.getElementById('word-meaning');
-            const duplicateHintEl = document.getElementById('duplicate-hint');
-            const formErrorEl = document.getElementById('form-error');
-            const formErrorTextEl = document.getElementById('form-error-text');
-            const wordCountEl = document.getElementById('word-count');
-            const wordListContainer = document.getElementById('word-list');
-            const emptyStateEl = document.getElementById('empty-state');
-            const filterEmptyStateEl = document.getElementById('filter-empty-state');
-            const filterEmptyDescEl = document.getElementById('filter-empty-desc');
-            const clearFilterBtn = document.getElementById('clear-filter-btn');
-            const modeBtns = document.querySelectorAll('.mode-btn');
-            const hideAllRevealedBtn = document.getElementById('hide-all-revealed-btn');
-            const toggleFirstLetterBtn = document.getElementById('toggle-first-letter-btn');
-            const toggleFirstLetterDot = document.getElementById('toggle-first-letter-dot');
-            const minChecksInput = document.getElementById('min-checks-input');
-            const presetCheckBtns = document.querySelectorAll('.preset-check-btn');
-            const filteredCountLabelEl = document.getElementById('filtered-count-label');
-            const sortSelect = document.getElementById('sort-select');
-            const reshuffleBtn = document.getElementById('reshuffle-btn');
-            const exportBackupBtn = document.getElementById('export-backup-btn');
-            const importBackupBtn = document.getElementById('import-backup-btn');
-            const importFileInput = document.getElementById('import-file-input');
-            const importModalEl = document.getElementById('import-modal');
-            const importModalSummaryEl = document.getElementById('import-modal-summary');
-            const importMergeBtn = document.getElementById('import-merge-btn');
-            const importReplaceBtn = document.getElementById('import-replace-btn');
-            const importCancelBtn = document.getElementById('import-cancel-btn');
-            const importCancelXBtn = document.getElementById('import-cancel-x-btn');
-            const editModalEl = document.getElementById('edit-modal');
-            const editWordForm = document.getElementById('edit-word-form');
-            const editEnglishWordInput = document.getElementById('edit-english-word');
-            const editPartOfSpeechInput = document.getElementById('edit-part-of-speech');
-            const editChecksInput = document.getElementById('edit-checks-input');
-            const editWordMeaningInput = document.getElementById('edit-word-meaning');
-            const editFormErrorEl = document.getElementById('edit-form-error');
-            const editFormErrorTextEl = document.getElementById('edit-form-error-text');
-            const editCancelBtn = document.getElementById('edit-cancel-btn');
-            const editCancelXBtn = document.getElementById('edit-cancel-x-btn');
-            const toastEl = document.getElementById('toast');
-            const toastBoxEl = document.getElementById('toast-box');
-            const toastMessageEl = document.getElementById('toast-message');
+            // ===== DOM References =====
+            var vocabForm = document.getElementById('vocab-form');
+            var englishWordInput = document.getElementById('english-word');
+            var partOfSpeechInput = document.getElementById('part-of-speech');
+            var wordMeaningInput = document.getElementById('word-meaning');
+            var duplicateHintEl = document.getElementById('duplicate-hint');
+            var formErrorEl = document.getElementById('form-error');
+            var formErrorTextEl = document.getElementById('form-error-text');
+            var wordCountEl = document.getElementById('word-count');
+            var wordListContainer = document.getElementById('word-list');
+            var emptyStateEl = document.getElementById('empty-state');
+            var filterEmptyStateEl = document.getElementById('filter-empty-state');
+            var filterEmptyDescEl = document.getElementById('filter-empty-desc');
+            var clearFilterBtn = document.getElementById('clear-filter-btn');
+            var modeBtns = document.querySelectorAll('.mode-btn');
+            var hideAllRevealedBtn = document.getElementById('hide-all-revealed-btn');
+            var toggleFirstLetterBtn = document.getElementById('toggle-first-letter-btn');
+            var minChecksInput = document.getElementById('min-checks-input');
+            var presetCheckBtns = document.querySelectorAll('.preset-check-btn');
+            var filteredCountLabelEl = document.getElementById('filtered-count-label');
+            var sortSelect = document.getElementById('sort-select');
+            var reshuffleBtn = document.getElementById('reshuffle-btn');
+            var exportBackupBtn = document.getElementById('export-backup-btn');
+            var importBackupBtn = document.getElementById('import-backup-btn');
+            var importFileInput = document.getElementById('import-file-input');
+            var importModalEl = document.getElementById('import-modal');
+            var importModalSummaryEl = document.getElementById('import-modal-summary');
+            var importMergeBtn = document.getElementById('import-merge-btn');
+            var importReplaceBtn = document.getElementById('import-replace-btn');
+            var importCancelBtn = document.getElementById('import-cancel-btn');
+            var importCancelXBtn = document.getElementById('import-cancel-x-btn');
+            var editModalEl = document.getElementById('edit-modal');
+            var editWordForm = document.getElementById('edit-word-form');
+            var editEnglishWordInput = document.getElementById('edit-english-word');
+            var editPartOfSpeechInput = document.getElementById('edit-part-of-speech');
+            var editChecksInput = document.getElementById('edit-checks-input');
+            var editWordMeaningInput = document.getElementById('edit-word-meaning');
+            var editFormErrorEl = document.getElementById('edit-form-error');
+            var editFormErrorTextEl = document.getElementById('edit-form-error-text');
+            var editCancelBtn = document.getElementById('edit-cancel-btn');
+            var editCancelXBtn = document.getElementById('edit-cancel-x-btn');
+            var toastEl = document.getElementById('toast');
+            var toastBoxEl = document.getElementById('toast-box');
+            var toastMessageEl = document.getElementById('toast-message');
 
-            // ===== ヘルパー関数群 =====
+            // ===== Helper Functions =====
 
-            /** 安全な一意ID生成（iPhone Safari・非HTTPS環境でも確実に動作） */
             function generateId() {
                 return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
             }
 
-            /** HTML特殊文字をエスケープ（XSS対策） */
             function escapeHtml(str) {
                 if (typeof str !== 'string') return '';
                 return str
@@ -576,36 +1229,27 @@
                     .replace(/'/g, '&#39;');
             }
 
-            /** 日付文字列を YYYY/MM/DD 形式に整形 */
             function formatDate(isoString) {
                 if (!isoString) return '';
-                const d = new Date(isoString);
-                if (Number.isNaN(d.getTime())) return '';
-                const y = d.getFullYear();
-                const m = String(d.getMonth() + 1).padStart(2, '0');
-                const day = String(d.getDate()).padStart(2, '0');
-                return `${y}/${m}/${day}`;
+                var d = new Date(isoString);
+                if (isNaN(d.getTime())) return '';
+                var y = d.getFullYear();
+                var m = String(d.getMonth() + 1).padStart(2, '0');
+                var day = String(d.getDate()).padStart(2, '0');
+                return y + '/' + m + '/' + day;
             }
 
-            /** トースト通知を表示 */
             function showToast(message, type) {
                 if (!toastEl || !toastMessageEl || !toastBoxEl) return;
                 toastMessageEl.textContent = message;
-                if (type === 'error') {
-                    toastBoxEl.className = 'bg-rose-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
-                } else if (type === 'success') {
-                    toastBoxEl.className = 'bg-emerald-600 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
-                } else {
-                    toastBoxEl.className = 'bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg';
-                }
+                toastBoxEl.className = 'toast-box' + (type === 'error' ? ' error' : type === 'success' ? ' success' : '');
                 toastEl.classList.remove('hidden');
                 if (toastTimer) clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
+                toastTimer = setTimeout(function () {
                     toastEl.classList.add('hidden');
-                }, 2600);
+                }, 2800);
             }
 
-            /** フォームエラー表示・非表示 */
             function showFormError(msg) {
                 formErrorTextEl.textContent = msg;
                 formErrorEl.classList.remove('hidden');
@@ -616,17 +1260,31 @@
                 formErrorEl.classList.add('hidden');
             }
 
-            /** 重複英単語ヒントを更新（大文字小文字を区別しない） */
+            function showEditError(msg) {
+                editFormErrorTextEl.textContent = msg;
+                editFormErrorEl.classList.remove('hidden');
+            }
+
+            function clearEditError() {
+                editFormErrorTextEl.textContent = '';
+                editFormErrorEl.classList.add('hidden');
+            }
+
             function updateDuplicateHint() {
-                const val = englishWordInput.value.trim().toLowerCase();
+                var val = englishWordInput.value.trim().toLowerCase();
                 if (!val) {
                     duplicateHintEl.classList.add('hidden');
                     duplicateHintEl.textContent = '';
                     return;
                 }
-                const matches = words.filter(w => (w.en || '').trim().toLowerCase() === val);
-                if (matches.length > 0) {
-                    duplicateHintEl.textContent = `※「${englishWordInput.value.trim()}」は既に ${matches.length} 件登録されています（多義語として追加できます）`;
+                var count = 0;
+                for (var i = 0; i < words.length; i++) {
+                    if ((words[i].en || '').trim().toLowerCase() === val) {
+                        count++;
+                    }
+                }
+                if (count > 0) {
+                    duplicateHintEl.textContent = '※この単語は既に' + count + '件登録されています';
                     duplicateHintEl.classList.remove('hidden');
                 } else {
                     duplicateHintEl.classList.add('hidden');
@@ -634,89 +1292,77 @@
                 }
             }
 
-            /** 英単語・熟語から頭文字ヒント文字列を生成（例: "apple" -> "a____", "take off" -> "t___ o__"） */
             function getFirstLetterHint(text) {
                 if (typeof text !== 'string' || !text.trim()) return '';
-                return text
-                    .trim()
-                    .split(/\s+/)
-                    .map(part => {
-                        const chars = Array.from(part);
-                        if (chars.length <= 1) return part;
-                        return chars[0] + '_'.repeat(chars.length - 1);
-                    })
-                    .join(' ');
+                return text.trim().split(/\s+/).map(function (part) {
+                    var chars = Array.from(part);
+                    if (chars.length <= 1) return part;
+                    return chars[0] + '_'.repeat(chars.length - 1);
+                }).join(' ');
             }
 
-            /** Fisher-Yatesアルゴリズムによる配列シャッフル（非破壊） */
             function shuffleArray(array) {
-                const copy = array.slice();
-                for (let i = copy.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    const temp = copy[i];
+                var copy = array.slice();
+                for (var i = copy.length - 1; i > 0; i--) {
+                    var j = Math.floor(Math.random() * (i + 1));
+                    var temp = copy[i];
                     copy[i] = copy[j];
                     copy[j] = temp;
                 }
                 return copy;
             }
 
-            /** シャッフル順のID配列を新しく生成して保持 */
             function regenerateShuffleOrder() {
-                shuffleOrder = shuffleArray(words.map(w => w.id));
+                shuffleOrder = shuffleArray(words.map(function (w) { return w.id; }));
             }
 
-            /** 旧配列形式・v1・v2・v3・バックアップJSONを最新形式へ移行 */
+            /** Normalize a single word object from any legacy or current format */
+            function normalizeWord(raw) {
+                if (!raw || typeof raw !== 'object') return null;
+                var enVal = (typeof raw.en === 'string' ? raw.en : (typeof raw.word === 'string' ? raw.word : '')).trim();
+                var jaVal = (typeof raw.ja === 'string' ? raw.ja : (typeof raw.meaning === 'string' ? raw.meaning : '')).trim();
+                if (!enVal && !jaVal) return null;
+
+                var posVal = (typeof raw.pos === 'string' && raw.pos.trim()) ? raw.pos.trim() : '未指定';
+                var idVal = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim() : generateId();
+                var checksNum = Number(raw.checks);
+                var checksVal = (isFinite(checksNum) && checksNum >= 0) ? Math.floor(checksNum) : 0;
+                var createdAtVal = (typeof raw.createdAt === 'string' && !isNaN(new Date(raw.createdAt).getTime()))
+                    ? raw.createdAt
+                    : new Date().toISOString();
+
+                return {
+                    id: idVal,
+                    en: enVal,
+                    ja: jaVal,
+                    pos: posVal,
+                    checks: checksVal,
+                    createdAt: createdAtVal
+                };
+            }
+
+            /** Migrate raw array, { words: [...] }, or { data: [...] } */
             function migrateData(parsed) {
-                let rawList = null;
+                var rawList = null;
                 if (Array.isArray(parsed)) {
                     rawList = parsed;
-                } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.words)) {
-                    rawList = parsed.words;
-                } else {
-                    return null;
-                }
-                const normalized = [];
-                for (let i = 0; i < rawList.length; i++) {
-                    const item = normalizeWord(rawList[i]);
-                    if (item) normalized.push(item);
-                }
-                return normalized;
-            }
-
-            /** localStorage から読み込み */
-            function loadWords() {
-                try {
-                    const raw = localStorage.getItem(STORAGE_KEY);
-                    if (!raw) {
-                        words = [];
-                        return;
+                } else if (parsed && typeof parsed === 'object') {
+                    if (Array.isArray(parsed.words)) {
+                        rawList = parsed.words;
+                    } else if (Array.isArray(parsed.data)) {
+                        rawList = parsed.data;
                     }
-                    const parsed = JSON.parse(raw);
-                    const migrated = migrateData(parsed);
-                    words = Array.isArray(migrated) ? migrated : [];
-                } catch (err) {
-                    words = [];
-                    showToast('保存データの読み込みに失敗しました', 'error');
                 }
+                if (!rawList) return null;
+
+                var result = [];
+                for (var i = 0; i < rawList.length; i++) {
+                    var item = normalizeWord(rawList[i]);
+                    if (item) result.push(item);
+                }
+                return result;
             }
 
-            /** localStorage へ保存（schemaVersion: 3 形式） */
-            function saveWords() {
-                try {
-                    const payload = {
-                        schemaVersion: SCHEMA_VERSION,
-                        exportedAt: new Date().toISOString(),
-                        words: words
-                    };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-                    return true;
-                } catch (err) {
-                    showToast('データの保存に失敗しました（容量や設定を確認してください）', 'error');
-                    return false;
-                }
-            }
-
-            /** 重複判定用シグネチャキー */
             function getSignatureKey(item) {
                 return [
                     (item.en || '').trim().toLowerCase(),
@@ -725,93 +1371,111 @@
                 ].join('||');
             }
 
-            // ===== UI更新・描画関数 =====
+            // ===== Storage =====
+
+            function loadWords() {
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        words = [];
+                        return;
+                    }
+                    var cleaned = raw.replace(/^\uFEFF/, '').trim();
+                    var parsed = JSON.parse(cleaned);
+                    var migrated = migrateData(parsed);
+                    words = Array.isArray(migrated) ? migrated : [];
+                } catch (err) {
+                    words = [];
+                    showToast('保存データの読み込みに失敗しました', 'error');
+                }
+            }
+
+            function saveWords() {
+                try {
+                    var payload = {
+                        schemaVersion: SCHEMA_VERSION,
+                        exportedAt: new Date().toISOString(),
+                        words: words
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                    return true;
+                } catch (err) {
+                    showToast('データの保存に失敗しました（ブラウザ容量や設定を確認してください）', 'error');
+                    return false;
+                }
+            }
+
+            // ===== Rendering =====
 
             function updateModeControls() {
-                modeBtns.forEach(btn => {
-                    const isActive = btn.dataset.mode === viewMode;
-                    btn.className = isActive
-                        ? 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer bg-white text-slate-900 shadow-sm'
-                        : 'mode-btn px-3 py-1.5 text-xs font-semibold rounded-lg transition cursor-pointer text-slate-600 hover:text-slate-900';
-                    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                modeBtns.forEach(function (btn) {
+                    var active = btn.getAttribute('data-mode') === viewMode;
+                    btn.classList.toggle('active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
                 });
 
                 if (viewMode === 'hide-en') {
                     toggleFirstLetterBtn.classList.remove('hidden');
+                    toggleFirstLetterBtn.classList.toggle('active', showFirstLetterGlobal);
                     toggleFirstLetterBtn.setAttribute('aria-pressed', showFirstLetterGlobal ? 'true' : 'false');
-                    if (showFirstLetterGlobal) {
-                        toggleFirstLetterBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100 shadow-sm';
-                        toggleFirstLetterDot.className = 'w-2 h-2 rounded-full bg-amber-500 transition';
-                    } else {
-                        toggleFirstLetterBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition cursor-pointer bg-white text-slate-600 border-slate-300 hover:bg-slate-50 shadow-sm';
-                        toggleFirstLetterDot.className = 'w-2 h-2 rounded-full bg-slate-300 transition';
-                    }
                 } else {
                     toggleFirstLetterBtn.classList.add('hidden');
                 }
 
-                const hasAnyRevealed = revealedIds.size > 0 || (viewMode === 'hide-en' && hintedIds.size > 0);
-                if (viewMode !== 'all' && hasAnyRevealed) {
-                    hideAllRevealedBtn.classList.remove('hidden');
-                } else {
-                    hideAllRevealedBtn.classList.add('hidden');
-                }
+                var hasAnyRevealed = revealedIds.size > 0 || (viewMode === 'hide-en' && hintedIds.size > 0);
+                hideAllRevealedBtn.classList.toggle('hidden', !(viewMode !== 'all' && hasAnyRevealed));
             }
 
             function updateFilterControls() {
                 if (document.activeElement !== minChecksInput) {
                     minChecksInput.value = String(minChecksFilter);
                 }
-                presetCheckBtns.forEach(btn => {
-                    const presetVal = Number(btn.dataset.minChecks);
-                    const isActive = presetVal === minChecksFilter;
-                    btn.className = isActive
-                        ? 'preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-blue-600 text-white border-blue-600'
-                        : 'preset-check-btn px-2.5 py-1 text-xs sm:text-[11px] font-semibold rounded-lg border transition cursor-pointer bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
-                    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                presetCheckBtns.forEach(function (btn) {
+                    var val = Number(btn.getAttribute('data-min-checks'));
+                    var active = val === minChecksFilter;
+                    btn.classList.toggle('active', active);
+                    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
                 });
-
-                if (sortOrder === 'shuffle') {
-                    reshuffleBtn.classList.remove('hidden');
-                } else {
-                    reshuffleBtn.classList.add('hidden');
-                }
+                reshuffleBtn.classList.toggle('hidden', sortOrder !== 'shuffle');
             }
 
             function getFilteredAndSortedWords() {
-                const filtered = words.filter(item => (item.checks || 0) >= minChecksFilter);
-                const getTime = (item) => {
-                    const t = new Date(item.createdAt).getTime();
-                    return Number.isNaN(t) ? 0 : t;
-                };
+                var filtered = words.filter(function (item) {
+                    return (item.checks || 0) >= minChecksFilter;
+                });
+
+                function getTime(item) {
+                    var t = new Date(item.createdAt).getTime();
+                    return isNaN(t) ? 0 : t;
+                }
 
                 if (sortOrder === 'shuffle') {
                     if (shuffleOrder.length === 0 && words.length > 0) {
                         regenerateShuffleOrder();
                     }
-                    const orderMap = new Map();
-                    shuffleOrder.forEach((id, idx) => orderMap.set(id, idx));
-                    filtered.sort((a, b) => {
-                        const ia = orderMap.has(a.id) ? orderMap.get(a.id) : Number.MAX_SAFE_INTEGER;
-                        const ib = orderMap.has(b.id) ? orderMap.get(b.id) : Number.MAX_SAFE_INTEGER;
+                    var orderMap = new Map();
+                    shuffleOrder.forEach(function (id, idx) {
+                        orderMap.set(id, idx);
+                    });
+                    filtered.sort(function (a, b) {
+                        var ia = orderMap.has(a.id) ? orderMap.get(a.id) : Number.MAX_SAFE_INTEGER;
+                        var ib = orderMap.has(b.id) ? orderMap.get(b.id) : Number.MAX_SAFE_INTEGER;
                         if (ia !== ib) return ia - ib;
                         return getTime(b) - getTime(a);
                     });
                     return filtered;
                 }
 
-                filtered.sort((a, b) => {
-                    const ca = a.checks || 0;
-                    const cb = b.checks || 0;
-                    const ta = getTime(a);
-                    const tb = getTime(b);
-
+                filtered.sort(function (a, b) {
+                    var ca = a.checks || 0;
+                    var cb = b.checks || 0;
+                    var ta = getTime(a);
+                    var tb = getTime(b);
                     if (sortOrder === 'oldest') return ta - tb;
                     if (sortOrder === 'checksDesc') return cb !== ca ? cb - ca : tb - ta;
                     if (sortOrder === 'checksAsc') return ca !== cb ? ca - cb : tb - ta;
-                    return tb - ta; // newest
+                    return tb - ta;
                 });
-
                 return filtered;
             }
 
@@ -829,241 +1493,103 @@
                 }
 
                 emptyStateEl.classList.add('hidden');
-                const displayed = getFilteredAndSortedWords();
+                var displayed = getFilteredAndSortedWords();
 
                 if (minChecksFilter > 0) {
-                    filteredCountLabelEl.textContent = `${displayed.length} / ${words.length}件`;
+                    filteredCountLabelEl.textContent = displayed.length + ' / ' + words.length + '件';
                     filteredCountLabelEl.classList.remove('hidden');
                 } else {
                     filteredCountLabelEl.classList.add('hidden');
                 }
 
                 if (displayed.length === 0) {
-                    filterEmptyDescEl.textContent = `チェック数が ${minChecksFilter} 個以上の単語は見つかりませんでした。`;
+                    filterEmptyDescEl.textContent = 'チェック数が ' + minChecksFilter + ' 個以上の単語は見つかりませんでした。';
                     filterEmptyStateEl.classList.remove('hidden');
                     return;
                 }
 
                 filterEmptyStateEl.classList.add('hidden');
 
-                const fragment = document.createDocumentFragment();
+                var fragment = document.createDocumentFragment();
+                displayed.forEach(function (item) {
+                    var card = document.createElement('article');
+                    card.className = 'word-card animate-fade-in';
 
-                displayed.forEach(item => {
-                    const card = document.createElement('article');
-                    card.className = 'bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in';
+                    var isRevealed = revealedIds.has(item.id);
+                    var isEnHidden = viewMode === 'hide-en' && !isRevealed;
+                    var isJaHidden = viewMode === 'hide-ja' && !isRevealed;
 
-                    const isRevealed = revealedIds.has(item.id);
-                    const isEnHidden = viewMode === 'hide-en' && !isRevealed;
-                    const isJaHidden = viewMode === 'hide-ja' && !isRevealed;
-
-                    // 品詞バッジ
-                    let posHtml = '';
+                    var posHtml = '';
                     if (item.pos && item.pos !== '未指定') {
-                        const badgeClass = POS_BADGE_STYLES[item.pos] || 'bg-slate-100 text-slate-700 border-slate-200';
-                        posHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${badgeClass}">${escapeHtml(item.pos)}</span>`;
+                        var cls = POS_CLASS_MAP[item.pos] || 'pos-other';
+                        posHtml = '<span class="pos-badge ' + cls + '">' + escapeHtml(item.pos) + '</span>';
                     }
 
-                    // 英単語HTML
-                    let enHtml = '';
+                    var enHtml = '';
                     if (viewMode === 'hide-en') {
                         if (isEnHidden) {
-                            const isHintVisible = showFirstLetterGlobal || hintedIds.has(item.id);
-                            const hintText = getFirstLetterHint(item.en);
-                            const btnStyle = isHintVisible
-                                ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                                : 'bg-slate-200 hover:bg-slate-300/80 text-slate-600 border-slate-300/80';
-                            const btnLabel = isHintVisible
-                                ? `<span class="font-mono tracking-wider text-amber-900">${escapeHtml(hintText)}</span>`
-                                : 'タップして表示';
-
-                            const individualHintBtn = !showFirstLetterGlobal
-                                ? `<button type="button" data-hint-id="${escapeHtml(item.id)}" class="toggle-hint-btn inline-flex items-center text-[11px] font-semibold px-2.5 py-1.5 rounded-xl border transition cursor-pointer select-none ${hintedIds.has(item.id) ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'}">${hintedIds.has(item.id) ? 'ヒントを隠す' : 'ヒント'}</button>`
+                            var isHintVisible = showFirstLetterGlobal || hintedIds.has(item.id);
+                            var hintText = getFirstLetterHint(item.en);
+                            var revealCls = isHintVisible ? 'reveal-btn hint-shown' : 'reveal-btn';
+                            var revealLabel = isHintVisible ? escapeHtml(hintText) : 'タップして表示';
+                            var indivBtn = !showFirstLetterGlobal
+                                ? '<button type="button" data-hint-id="' + escapeHtml(item.id) + '" class="indiv-hint-btn' + (hintedIds.has(item.id) ? ' active' : '') + '">' + (hintedIds.has(item.id) ? 'ヒントを隠す' : 'ヒント') + '</button>'
                                 : '';
-
-                            enHtml = `
-                                <div class="inline-flex flex-wrap items-center gap-1.5">
-                                    <button type="button" data-toggle-id="${escapeHtml(item.id)}" class="toggle-reveal-btn inline-flex items-center gap-1.5 ${btnStyle} text-xs font-semibold px-3.5 py-1.5 rounded-xl border transition cursor-pointer select-none">
-                                        ${btnLabel}
-                                    </button>
-                                    ${individualHintBtn}
-                                </div>
-                            `;
+                            enHtml = '<div class="reveal-wrap"><button type="button" data-toggle-id="' + escapeHtml(item.id) + '" class="' + revealCls + '">' + revealLabel + '</button>' + indivBtn + '</div>';
                         } else {
-                            enHtml = `
-                                <button type="button" data-toggle-id="${escapeHtml(item.id)}" class="toggle-reveal-btn text-left text-lg font-bold text-slate-900 break-words cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70">
-                                    ${escapeHtml(item.en)}
-                                    <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">隠す</span>
-                                </button>
-                            `;
+                            enHtml = '<button type="button" data-toggle-id="' + escapeHtml(item.id) + '" class="revealed-text-btn word-en">' + escapeHtml(item.en) + '<span class="rehide-tag">隠す</span></button>';
                         }
                     } else {
-                        enHtml = `<h3 class="text-lg font-bold text-slate-900 break-words">${escapeHtml(item.en)}</h3>`;
+                        enHtml = '<h3 class="word-en">' + escapeHtml(item.en) + '</h3>';
                     }
 
-                    // 日本語意味HTML
-                    let jaHtml = '';
+                    var jaHtml = '';
                     if (viewMode === 'hide-ja') {
                         if (isJaHidden) {
-                            jaHtml = `
-                                <div class="mt-1.5">
-                                    <button type="button" data-toggle-id="${escapeHtml(item.id)}" class="toggle-reveal-btn inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300/80 text-slate-600 text-xs font-semibold px-3.5 py-1.5 rounded-xl border border-slate-300/80 transition cursor-pointer select-none">
-                                        タップして表示
-                                    </button>
-                                </div>
-                            `;
+                            jaHtml = '<div style="margin-top:6px;"><button type="button" data-toggle-id="' + escapeHtml(item.id) + '" class="reveal-btn">タップして表示</button></div>';
                         } else {
-                            jaHtml = `
-                                <div class="mt-1.5">
-                                    <button type="button" data-toggle-id="${escapeHtml(item.id)}" class="toggle-reveal-btn text-left text-sm text-slate-700 font-medium cursor-pointer hover:text-blue-700 transition inline-flex items-center gap-1.5 rounded-lg px-1 -ml-1 hover:bg-blue-50/70">
-                                        ${escapeHtml(item.ja || '意味は未入力')}
-                                        <span class="text-[10px] font-medium text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">隠す</span>
-                                    </button>
-                                </div>
-                            `;
+                            jaHtml = '<div style="margin-top:6px;"><button type="button" data-toggle-id="' + escapeHtml(item.id) + '" class="revealed-text-btn word-ja" style="margin-top:0;">' + escapeHtml(item.ja || '意味は未入力') + '<span class="rehide-tag">隠す</span></button></div>';
                         }
                     } else {
-                        jaHtml = `<p class="text-sm text-slate-700 font-medium mt-1 break-words">${escapeHtml(item.ja || '意味は未入力')}</p>`;
+                        jaHtml = '<p class="word-ja">' + escapeHtml(item.ja || '意味は未入力') + '</p>';
                     }
 
-                    const dateText = formatDate(item.createdAt);
-                    const checks = item.checks || 0;
-                    const checkBtnClass = checks > 0
-                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
-                        : 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200';
-                    const checkIconClass = checks > 0 ? 'text-amber-500' : 'text-slate-400';
-                    const decDisabled = checks <= 0 ? 'disabled' : '';
-                    const decClass = checks <= 0
-                        ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
-                        : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200 cursor-pointer';
+                    var dateText = formatDate(item.createdAt);
+                    var checks = item.checks || 0;
 
-                    card.innerHTML = `
-                        <div class="flex-1 min-w-0">
-                            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                                ${enHtml}
-                                ${posHtml}
-                                ${dateText ? `<span class="text-[11px] text-slate-400 whitespace-nowrap">${dateText}</span>` : ''}
-                            </div>
-                            ${jaHtml}
-                        </div>
-                        <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                            <div class="inline-flex items-center gap-1">
-                                <button type="button" data-check-inc="${escapeHtml(item.id)}" class="check-inc-btn inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 rounded-lg border transition cursor-pointer select-none ${checkBtnClass}" title="チェックを+1">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 ${checkIconClass}" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
-                                    </svg>
-                                    <span>${checks}</span>
-                                </button>
-                                <button type="button" data-check-dec="${escapeHtml(item.id)}" class="check-dec-btn inline-flex items-center justify-center text-xs font-semibold px-2.5 py-1.5 rounded-lg border transition select-none ${decClass}" title="チェックを-1" ${decDisabled}>
-                                    -1
-                                </button>
-                            </div>
-                            <button type="button" data-edit-id="${escapeHtml(item.id)}" class="edit-btn inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                                編集
-                            </button>
-                            <button type="button" data-delete-id="${escapeHtml(item.id)}" class="delete-btn inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-lg transition cursor-pointer">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                                削除
-                            </button>
-                        </div>
-                    `;
+                    card.innerHTML =
+                        '<div class="word-main">' +
+                            '<div class="word-top-row">' +
+                                enHtml +
+                                posHtml +
+                                (dateText ? '<span class="word-date">' + escapeHtml(dateText) + '</span>' : '') +
+                            '</div>' +
+                            jaHtml +
+                        '</div>' +
+                        '<div class="word-actions">' +
+                            '<div class="check-group">' +
+                                '<button type="button" data-check-inc="' + escapeHtml(item.id) + '" class="check-inc-btn' + (checks > 0 ? ' has-checks' : '') + '" title="チェックを+1">✓ ' + checks + '</button>' +
+                                '<button type="button" data-check-dec="' + escapeHtml(item.id) + '" class="check-dec-btn" title="チェックを-1"' + (checks <= 0 ? ' disabled' : '') + '>-1</button>' +
+                            '</div>' +
+                            '<div class="card-right-btns">' +
+                                '<button type="button" data-edit-id="' + escapeHtml(item.id) + '" class="btn btn-ghost btn-ghost-primary edit-btn">編集</button>' +
+                                '<button type="button" data-delete-id="' + escapeHtml(item.id) + '" class="btn btn-ghost btn-ghost-danger delete-btn">削除</button>' +
+                            '</div>' +
+                        '</div>';
+
                     fragment.appendChild(card);
                 });
 
                 wordListContainer.appendChild(fragment);
             }
 
-            // ===== イベントハンドラ =====
-
-            function showEditError(msg) {
-                editFormErrorTextEl.textContent = msg;
-                editFormErrorEl.classList.remove('hidden');
-            }
-
-            function clearEditError() {
-                editFormErrorTextEl.textContent = '';
-                editFormErrorEl.classList.add('hidden');
-            }
-
-            function openEditModal(wordId) {
-                const target = words.find(w => w.id === wordId);
-                if (!target) return;
-                editingWordId = target.id;
-                clearEditError();
-                editEnglishWordInput.value = target.en || '';
-                editWordMeaningInput.value = target.ja || '';
-                editChecksInput.value = String(target.checks || 0);
-
-                const posValue = target.pos || '未指定';
-                const hasOption = Array.from(editPartOfSpeechInput.options).some(opt => opt.value === posValue);
-                editPartOfSpeechInput.value = hasOption ? posValue : '未指定';
-
-                editModalEl.classList.remove('hidden');
-                editEnglishWordInput.focus();
-            }
-
-            function closeEditModal() {
-                editingWordId = null;
-                clearEditError();
-                editModalEl.classList.add('hidden');
-            }
-
-            function handleSaveEdit(e) {
-                e.preventDefault();
-                if (!editingWordId) return;
-                const target = words.find(w => w.id === editingWordId);
-                if (!target) {
-                    closeEditModal();
-                    return;
-                }
-
-                const en = editEnglishWordInput.value.trim();
-                const ja = editWordMeaningInput.value.trim();
-                const pos = editPartOfSpeechInput.value || '未指定';
-                const rawChecks = Number(editChecksInput.value);
-
-                if (!en && !ja) {
-                    showEditError('英単語と日本語の意味を入力してください。');
-                    editEnglishWordInput.focus();
-                    return;
-                }
-                if (!en) {
-                    showEditError('英単語を入力してください。');
-                    editEnglishWordInput.focus();
-                    return;
-                }
-                if (!ja) {
-                    showEditError('日本語の意味を入力してください。');
-                    editWordMeaningInput.focus();
-                    return;
-                }
-                if (!Number.isFinite(rawChecks) || rawChecks < 0) {
-                    showEditError('チェック数は0以上の数値を入力してください。');
-                    editChecksInput.focus();
-                    return;
-                }
-
-                target.en = en;
-                target.ja = ja;
-                target.pos = pos;
-                target.checks = Math.floor(rawChecks);
-
-                saveWords();
-                renderList();
-                updateDuplicateHint();
-                closeEditModal();
-                showToast(`「${en}」を更新しました`, 'success');
-            }
+            // ===== Actions =====
 
             function handleAddWord(e) {
                 e.preventDefault();
-                const en = englishWordInput.value.trim();
-                const ja = wordMeaningInput.value.trim();
-                const pos = partOfSpeechInput.value || '未指定';
+                var en = englishWordInput.value.trim();
+                var ja = wordMeaningInput.value.trim();
+                var pos = partOfSpeechInput.value || '未指定';
 
                 if (!en && !ja) {
                     showFormError('英単語と日本語の意味を入力してください。');
@@ -1082,7 +1608,7 @@
                 }
 
                 clearFormError();
-                const newId = generateId();
+                var newId = generateId();
                 words.unshift({
                     id: newId,
                     en: en,
@@ -1091,8 +1617,6 @@
                     checks: 0,
                     createdAt: new Date().toISOString()
                 });
-
-                // シャッフルモード中は既存順を崩さず先頭に追加
                 if (sortOrder === 'shuffle') {
                     shuffleOrder.unshift(newId);
                 }
@@ -1105,33 +1629,103 @@
                 partOfSpeechInput.value = '未指定';
                 updateDuplicateHint();
                 englishWordInput.focus();
-                showToast(`「${en}」を追加しました`);
+                showToast('「' + en + '」を追加しました');
+            }
+
+            function openEditModal(wordId) {
+                var target = words.find(function (w) { return w.id === wordId; });
+                if (!target) return;
+                editingWordId = target.id;
+                clearEditError();
+                editEnglishWordInput.value = target.en || '';
+                editWordMeaningInput.value = target.ja || '';
+                editChecksInput.value = String(target.checks || 0);
+
+                var posVal = target.pos || '未指定';
+                var hasOpt = Array.from(editPartOfSpeechInput.options).some(function (opt) { return opt.value === posVal; });
+                editPartOfSpeechInput.value = hasOpt ? posVal : '未指定';
+
+                editModalEl.classList.remove('hidden');
+                editEnglishWordInput.focus();
+            }
+
+            function closeEditModal() {
+                editingWordId = null;
+                clearEditError();
+                editModalEl.classList.add('hidden');
+            }
+
+            function handleSaveEdit(e) {
+                e.preventDefault();
+                if (!editingWordId) return;
+                var target = words.find(function (w) { return w.id === editingWordId; });
+                if (!target) {
+                    closeEditModal();
+                    return;
+                }
+
+                var en = editEnglishWordInput.value.trim();
+                var ja = editWordMeaningInput.value.trim();
+                var pos = editPartOfSpeechInput.value || '未指定';
+                var checksRaw = Number(editChecksInput.value);
+
+                if (!en && !ja) {
+                    showEditError('英単語と日本語の意味を入力してください。');
+                    editEnglishWordInput.focus();
+                    return;
+                }
+                if (!en) {
+                    showEditError('英単語を入力してください。');
+                    editEnglishWordInput.focus();
+                    return;
+                }
+                if (!ja) {
+                    showEditError('日本語の意味を入力してください。');
+                    editWordMeaningInput.focus();
+                    return;
+                }
+                if (!isFinite(checksRaw) || checksRaw < 0) {
+                    showEditError('チェック数は0以上の数値を入力してください。');
+                    editChecksInput.focus();
+                    return;
+                }
+
+                target.en = en;
+                target.ja = ja;
+                target.pos = pos;
+                target.checks = Math.floor(checksRaw);
+
+                saveWords();
+                renderList();
+                updateDuplicateHint();
+                closeEditModal();
+                showToast('「' + en + '」を更新しました', 'success');
             }
 
             function handleExportBackup() {
                 try {
-                    const now = new Date();
-                    const yyyy = now.getFullYear();
-                    const mm = String(now.getMonth() + 1).padStart(2, '0');
-                    const dd = String(now.getDate()).padStart(2, '0');
-                    const filename = `vocab_memo_backup_${yyyy}-${mm}-${dd}.json`;
+                    var now = new Date();
+                    var yyyy = now.getFullYear();
+                    var mm = String(now.getMonth() + 1).padStart(2, '0');
+                    var dd = String(now.getDate()).padStart(2, '0');
+                    var filename = 'vocab_memo_backup_' + yyyy + '-' + mm + '-' + dd + '.json';
 
-                    const payload = {
+                    var payload = {
                         schemaVersion: SCHEMA_VERSION,
                         exportedAt: now.toISOString(),
                         words: words
                     };
 
-                    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
+                    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                    var url = URL.createObjectURL(blob);
+                    var a = document.createElement('a');
                     a.href = url;
                     a.download = filename;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    showToast(`${words.length}件のバックアップを保存しました`, 'success');
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    showToast(words.length + '件のバックアップを保存しました', 'success');
                 } catch (err) {
                     showToast('バックアップの保存に失敗しました', 'error');
                 }
@@ -1143,45 +1737,50 @@
             }
 
             function handleImportFileChange(e) {
-                const file = e.target.files && e.target.files[0];
-                importFileInput.value = '';
+                var file = e.target.files && e.target.files[0];
+                importFileInput.value = ''; // Always reset so the same file can be re-selected
                 if (!file) return;
 
-                const reader = new FileReader();
+                var reader = new FileReader();
                 reader.onload = function () {
                     try {
-                        const parsed = JSON.parse(String(reader.result || ''));
-                        const migrated = migrateData(parsed);
+                        var rawText = String(reader.result || '').replace(/^\uFEFF/, '').trim();
+                        if (!rawText) {
+                            showToast('選択したファイルが空です。中身を確認してください。', 'error');
+                            return;
+                        }
+                        var parsed = JSON.parse(rawText);
+                        var migrated = migrateData(parsed);
                         if (!migrated) {
-                            showToast('バックアップファイルの形式が正しくありません', 'error');
+                            showToast('JSONの形式が正しくありません（単語リストが見つかりませんでした）。', 'error');
                             return;
                         }
                         if (migrated.length === 0) {
-                            showToast('有効な単語データが含まれていません', 'error');
+                            showToast('有効な単語データが0件でした。', 'error');
                             return;
                         }
                         pendingImportWords = migrated;
-                        importModalSummaryEl.textContent = `「${file.name}」から ${migrated.length} 件の単語を読み込みました。現在のリスト（${words.length} 件）への復元方法を選んでください。`;
+                        importModalSummaryEl.textContent = '「' + file.name + '」から ' + migrated.length + ' 件の単語を読み込みました。現在のリスト（' + words.length + ' 件）への復元方法を選んでください。';
                         importModalEl.classList.remove('hidden');
                     } catch (err) {
-                        showToast('JSONファイルの読み込みに失敗しました', 'error');
+                        showToast('JSONの解析に失敗しました。ファイルが壊れていないか確認してください。', 'error');
                     }
                 };
                 reader.onerror = function () {
-                    showToast('ファイルの読み取りに失敗しました', 'error');
+                    showToast('ファイルの読み取りに失敗しました。iCloudのダウンロード完了後に再試行してください。', 'error');
                 };
                 reader.readAsText(file, 'utf-8');
             }
 
             function applyImportMerge() {
                 if (!Array.isArray(pendingImportWords)) return;
-                const existingIds = new Set(words.map(w => w.id));
-                const existingSigs = new Set(words.map(getSignatureKey));
-                const toAdd = [];
-                let skipped = 0;
+                var existingIds = new Set(words.map(function (w) { return w.id; }));
+                var existingSigs = new Set(words.map(getSignatureKey));
+                var toAdd = [];
+                var skipped = 0;
 
-                pendingImportWords.forEach(item => {
-                    const sig = getSignatureKey(item);
+                pendingImportWords.forEach(function (item) {
+                    var sig = getSignatureKey(item);
                     if (existingIds.has(item.id) || existingSigs.has(sig)) {
                         skipped++;
                         return;
@@ -1191,9 +1790,9 @@
                     toAdd.push(item);
                 });
 
-                words = [...toAdd, ...words];
+                words = toAdd.concat(words);
                 if (sortOrder === 'shuffle' && toAdd.length > 0) {
-                    shuffleOrder = [...toAdd.map(w => w.id), ...shuffleOrder];
+                    shuffleOrder = toAdd.map(function (w) { return w.id; }).concat(shuffleOrder);
                 }
                 saveWords();
                 renderList();
@@ -1201,15 +1800,15 @@
                 closeImportModal();
                 showToast(
                     toAdd.length > 0
-                        ? `${toAdd.length}件を追加しました（重複 ${skipped}件スキップ）`
-                        : `新規追加はありませんでした（重複 ${skipped}件スキップ）`,
+                        ? toAdd.length + '件を追加しました（重複 ' + skipped + '件スキップ）'
+                        : '新規追加はありませんでした（重複 ' + skipped + '件スキップ）',
                     toAdd.length > 0 ? 'success' : 'info'
                 );
             }
 
             function applyImportReplace() {
                 if (!Array.isArray(pendingImportWords)) return;
-                words = [...pendingImportWords];
+                words = pendingImportWords.slice();
                 revealedIds.clear();
                 hintedIds.clear();
                 if (sortOrder === 'shuffle') {
@@ -1221,20 +1820,20 @@
                 renderList();
                 updateDuplicateHint();
                 closeImportModal();
-                showToast(`${words.length}件のデータで復元しました`, 'success');
+                showToast(words.length + '件のデータで復元しました', 'success');
             }
 
-            // ===== イベントリスナー登録 =====
+            // ===== Event Listeners =====
             vocabForm.addEventListener('submit', handleAddWord);
-            englishWordInput.addEventListener('input', () => {
+            englishWordInput.addEventListener('input', function () {
                 clearFormError();
                 updateDuplicateHint();
             });
             wordMeaningInput.addEventListener('input', clearFormError);
 
-            modeBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const nextMode = btn.dataset.mode;
+            modeBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var nextMode = btn.getAttribute('data-mode');
                     if (nextMode === viewMode) return;
                     viewMode = nextMode;
                     revealedIds.clear();
@@ -1243,39 +1842,39 @@
                 });
             });
 
-            toggleFirstLetterBtn.addEventListener('click', () => {
+            toggleFirstLetterBtn.addEventListener('click', function () {
                 showFirstLetterGlobal = !showFirstLetterGlobal;
                 renderList();
             });
 
-            hideAllRevealedBtn.addEventListener('click', () => {
+            hideAllRevealedBtn.addEventListener('click', function () {
                 revealedIds.clear();
                 hintedIds.clear();
                 renderList();
             });
 
-            minChecksInput.addEventListener('input', () => {
-                const val = Number(minChecksInput.value);
-                minChecksFilter = (Number.isFinite(val) && val >= 0) ? Math.floor(val) : 0;
+            minChecksInput.addEventListener('input', function () {
+                var val = Number(minChecksInput.value);
+                minChecksFilter = (isFinite(val) && val >= 0) ? Math.floor(val) : 0;
                 renderList();
             });
 
-            presetCheckBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const val = Number(btn.dataset.minChecks);
-                    minChecksFilter = (Number.isFinite(val) && val >= 0) ? Math.floor(val) : 0;
+            presetCheckBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var val = Number(btn.getAttribute('data-min-checks'));
+                    minChecksFilter = (isFinite(val) && val >= 0) ? Math.floor(val) : 0;
                     minChecksInput.value = String(minChecksFilter);
                     renderList();
                 });
             });
 
-            clearFilterBtn.addEventListener('click', () => {
+            clearFilterBtn.addEventListener('click', function () {
                 minChecksFilter = 0;
                 minChecksInput.value = '0';
                 renderList();
             });
 
-            sortSelect.addEventListener('change', () => {
+            sortSelect.addEventListener('change', function () {
                 sortOrder = sortSelect.value || 'newest';
                 if (sortOrder === 'shuffle') {
                     regenerateShuffleOrder();
@@ -1283,79 +1882,83 @@
                 renderList();
             });
 
-            reshuffleBtn.addEventListener('click', () => {
+            reshuffleBtn.addEventListener('click', function () {
                 regenerateShuffleOrder();
                 renderList();
                 showToast('単語をシャッフルしました');
             });
 
-            wordListContainer.addEventListener('click', (e) => {
-                const incBtn = e.target.closest('.check-inc-btn');
+            wordListContainer.addEventListener('click', function (e) {
+                var target = e.target;
+
+                var incBtn = target.closest('[data-check-inc]');
                 if (incBtn) {
-                    const target = words.find(w => w.id === incBtn.dataset.checkInc);
-                    if (target) {
-                        target.checks = (target.checks || 0) + 1;
+                    var idInc = incBtn.getAttribute('data-check-inc');
+                    var wInc = words.find(function (w) { return w.id === idInc; });
+                    if (wInc) {
+                        wInc.checks = (wInc.checks || 0) + 1;
                         saveWords();
                         renderList();
                     }
                     return;
                 }
 
-                const decBtn = e.target.closest('.check-dec-btn');
+                var decBtn = target.closest('[data-check-dec]');
                 if (decBtn) {
-                    const target = words.find(w => w.id === decBtn.dataset.checkDec);
-                    if (target && (target.checks || 0) > 0) {
-                        target.checks = target.checks - 1;
+                    var idDec = decBtn.getAttribute('data-check-dec');
+                    var wDec = words.find(function (w) { return w.id === idDec; });
+                    if (wDec && (wDec.checks || 0) > 0) {
+                        wDec.checks = wDec.checks - 1;
                         saveWords();
                         renderList();
                     }
                     return;
                 }
 
-                const hintBtn = e.target.closest('.toggle-hint-btn');
+                var hintBtn = target.closest('[data-hint-id]');
                 if (hintBtn) {
-                    const id = hintBtn.dataset.hintId;
-                    if (hintedIds.has(id)) {
-                        hintedIds.delete(id);
+                    var hId = hintBtn.getAttribute('data-hint-id');
+                    if (hintedIds.has(hId)) {
+                        hintedIds.delete(hId);
                     } else {
-                        hintedIds.add(id);
+                        hintedIds.add(hId);
                     }
                     renderList();
                     return;
                 }
 
-                const toggleBtn = e.target.closest('.toggle-reveal-btn');
+                var toggleBtn = target.closest('[data-toggle-id]');
                 if (toggleBtn) {
-                    const id = toggleBtn.dataset.toggleId;
-                    if (revealedIds.has(id)) {
-                        revealedIds.delete(id);
+                    var tId = toggleBtn.getAttribute('data-toggle-id');
+                    if (revealedIds.has(tId)) {
+                        revealedIds.delete(tId);
                     } else {
-                        revealedIds.add(id);
+                        revealedIds.add(tId);
                     }
                     renderList();
                     return;
                 }
 
-                const delBtn = e.target.closest('.delete-btn');
+                var editBtn = target.closest('[data-edit-id]');
+                if (editBtn) {
+                    openEditModal(editBtn.getAttribute('data-edit-id'));
+                    return;
+                }
+
+                var delBtn = target.closest('[data-delete-id]');
                 if (delBtn) {
-                    const id = delBtn.dataset.deleteId;
-                    const target = words.find(w => w.id === id);
-                    words = words.filter(w => w.id !== id);
-                    shuffleOrder = shuffleOrder.filter(itemId => itemId !== id);
-                    revealedIds.delete(id);
-                    hintedIds.delete(id);
+                    var dId = delBtn.getAttribute('data-delete-id');
+                    var wDel = words.find(function (w) { return w.id === dId; });
+                    words = words.filter(function (w) { return w.id !== dId; });
+                    shuffleOrder = shuffleOrder.filter(function (itemId) { return itemId !== dId; });
+                    revealedIds.delete(dId);
+                    hintedIds.delete(dId);
                     saveWords();
                     renderList();
                     updateDuplicateHint();
-                    if (target) {
-                        showToast(`「${target.en}」を削除しました`);
+                    if (wDel) {
+                        showToast('「' + wDel.en + '」を削除しました');
                     }
-                    return;
-                }
-
-                const editBtn = e.target.closest('.edit-btn');
-                if (editBtn) {
-                    openEditModal(editBtn.dataset.editId);
                 }
             });
 
@@ -1365,30 +1968,34 @@
             editChecksInput.addEventListener('input', clearEditError);
             editCancelBtn.addEventListener('click', closeEditModal);
             editCancelXBtn.addEventListener('click', closeEditModal);
-            editModalEl.addEventListener('click', (e) => {
+            editModalEl.addEventListener('click', function (e) {
                 if (e.target === editModalEl) closeEditModal();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && !editModalEl.classList.contains('hidden')) {
-                    closeEditModal();
-                }
             });
 
             exportBackupBtn.addEventListener('click', handleExportBackup);
-            importBackupBtn.addEventListener('click', () => importFileInput.click());
+            importBackupBtn.addEventListener('click', function () {
+                importFileInput.click();
+            });
             importFileInput.addEventListener('change', handleImportFileChange);
             importMergeBtn.addEventListener('click', applyImportMerge);
             importReplaceBtn.addEventListener('click', applyImportReplace);
             importCancelBtn.addEventListener('click', closeImportModal);
             importCancelXBtn.addEventListener('click', closeImportModal);
-            importModalEl.addEventListener('click', (e) => {
+            importModalEl.addEventListener('click', function (e) {
                 if (e.target === importModalEl) closeImportModal();
             });
 
-            // ===== 初期化 =====
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') {
+                    if (!editModalEl.classList.contains('hidden')) closeEditModal();
+                    if (!importModalEl.classList.contains('hidden')) closeImportModal();
+                }
+            });
+
+            // ===== Init =====
             loadWords();
             renderList();
-        });
+        })();
     </script>
 </body>
 </html>
